@@ -1,10 +1,32 @@
 # Central settings. Environment variables (see .env.example) override these.
 
 model:
-  # "provider:model" string passed to LangChain's init_chat_model, or "offline".
-  agent: anthropic:claude-opus-5-5
-  judge: anthropic:claude-opus-5-5
+  # ONE SWITCH picks where the LLM runs, for the agent AND the LLM judge:
+  #   lmstudio  = a model running in LM Studio on your own machine (default, free, private)
+  #   anthropic = hosted Claude (needs ANTHROPIC_API_KEY in .env)
+  #   offline   = no LLM at all: keyword router + template answers (tests, CI)
+  # Override without editing this file:  LLM_PROVIDER=anthropic support-agent
+  provider: lmstudio
   max_tokens: 2048
+
+  lmstudio:
+    # The model id LM Studio shows (Developer tab > API identifier), or "auto" for
+    # whichever chat model is loaded.
+    agent: auto
+    # judge: <model id>   # defaults to the agent model. Ideally the most capable model
+    #                     # you can run: a bigger model grades more reliably.
+    # LM Studio's OpenAI-compatible server (Developer tab > Start Server).
+    # Override with LMSTUDIO_BASE_URL, e.g. when LM Studio runs on another computer.
+    base_url: http://localhost:1234/v1
+    timeout: 180          # seconds per reply; local models on a laptop can be slow
+
+  anthropic:
+    agent: claude-opus-5-5
+    judge: claude-opus-5-5
+
+# Power-user override: SUPPORT_AGENT_MODEL / SUPPORT_AGENT_JUDGE_MODEL take a full
+# "provider:model" string (any LangChain init_chat_model provider, e.g. openai:gpt-4o-mini
+# or ollama:llama3.1) and win over the switch above.
 
 # "llm" = the model classifies intent; "rules" = deterministic keyword router.
 router: llm
@@ -20,9 +42,14 @@ paths:
   chroma: data/chroma
 
 rag:
-  # "local" = Chroma's bundled MiniLM ONNX model (downloaded once, ~80MB, no key)
-  # "hash"  = dependency-free hashing embedding (offline fallback, lower quality)
+  # "local"    = Chroma's bundled MiniLM ONNX model, runs inside Python on your CPU
+  #              (downloaded once, ~80MB, no server, no key). Default: fast, deterministic,
+  #              and the retriever tests' thresholds are tuned for it.
+  # "lmstudio" = an embedding model served by LM Studio (set lmstudio_embedding_model).
+  #              Rebuild the index after switching: python -m support_agent.rag.store
+  # "hash"     = dependency-free hashing embedding (offline fallback, lower quality)
   embeddings: local
+  lmstudio_embedding_model: text-embedding-nomic-embed-text-v1.5
   collection: store_policies
   chunk_size: 500
   chunk_overlap: 80

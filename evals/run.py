@@ -7,7 +7,8 @@ Examples (from the repo root):
     python -m evals.run --category returns      # one category
     python -m evals.run --case rt-02 --verbose  # one case, print the conversation
     python -m evals.run --repeat 3              # run each case 3 times (flakiness)
-    SUPPORT_AGENT_MODEL=offline python -m evals.run   # harness smoke test, no API key
+    LLM_PROVIDER=anthropic python -m evals.run  # use hosted Claude instead of LM Studio
+    LLM_PROVIDER=offline python -m evals.run    # harness smoke test, no LLM
 
 Exit code is 0 only when the gate in evals/thresholds.yaml passes.
 When LANGSMITH_API_KEY is set, the run is also logged as a LangSmith experiment.
@@ -151,8 +152,17 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = get_settings()
     if args.judge and settings.judge_model == "offline":
-        print("--judge needs a real judge model; set SUPPORT_AGENT_JUDGE_MODEL", file=sys.stderr)
+        print("--judge needs a real model: set LLM_PROVIDER=lmstudio or anthropic",
+              file=sys.stderr)
         return 2
+    from support_agent.llm import check_model
+
+    for role, spec in (("agent", settings.agent_model),) + (
+            (("judge", settings.judge_model),) if args.judge else ()):
+        ok, msg = check_model(spec)
+        if not ok:
+            print(f"Can't use the {role} model {spec}: {msg}", file=sys.stderr)
+            return 2
     thresholds = yaml.safe_load(THRESHOLDS.read_text())
     ensure_db()
     tracing = configure_tracing() and not args.no_langsmith
@@ -161,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
         print("No cases selected", file=sys.stderr)
         return 2
     graph = build_graph()
-    meta = {"model": settings.agent_model, "router": settings.router,
+    meta = {"provider": settings.provider, "model": settings.agent_model, "router": settings.router,
             "judge": settings.judge_model if args.judge else None, "repeat": args.repeat,
             "started": datetime.now(UTC).isoformat()}
     print(f"Running {len(cases)} cases x{args.repeat} | model={meta['model']} "

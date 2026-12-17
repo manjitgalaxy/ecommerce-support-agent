@@ -1,7 +1,8 @@
 """Chat with the agent in your terminal.
 
-    support-agent --customer C001
-    SUPPORT_AGENT_MODEL=offline support-agent      # no API key needed
+    support-agent --customer C001                  # provider from LLM_PROVIDER (.env)
+    LLM_PROVIDER=anthropic support-agent           # hosted Claude for this run
+    LLM_PROVIDER=offline support-agent             # no LLM needed
 """
 
 from __future__ import annotations
@@ -23,6 +24,13 @@ def main() -> None:
     if not customer:
         raise SystemExit(f"Unknown customer {args.customer}")
     s = get_settings()
+    if not s.offline:
+        from support_agent.llm import check_model
+
+        ok, msg = check_model(s.agent_model)
+        if not ok:
+            raise SystemExit(f"Can't use {s.agent_model}: {msg}")
+        print(f"Using {msg}")
     print(f"Signed in as {customer['name']} ({args.customer}). Model: {s.agent_model}. "
           f"Router: {s.router}. Type 'quit' to exit.\n")
     graph, thread = build_graph(), new_thread_id()

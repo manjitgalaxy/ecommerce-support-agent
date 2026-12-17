@@ -15,10 +15,10 @@ permissions:
 
 jobs:
   tests:
-    name: Lint + pytest (no API key)
+    name: Lint + pytest (no LLM needed)
     runs-on: ubuntu-latest
     env:
-      SUPPORT_AGENT_MODEL: offline
+      LLM_PROVIDER: offline
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,33 +40,42 @@ jobs:
     name: LLM evals (sample + all safety cases)
     needs: tests
     runs-on: ubuntu-latest
+    # GitHub's runners can't reach the LM Studio server on your computer, so CI evals
+    # only run against a hosted model: set the repository VARIABLE  LLM_PROVIDER=anthropic
+    # and the repository SECRET  ANTHROPIC_API_KEY. Otherwise this job skips cleanly.
     env:
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'lmstudio' }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL || 'claude-opus-5-5' }}
+      ANTHROPIC_JUDGE_MODEL: ${{ vars.ANTHROPIC_JUDGE_MODEL || 'claude-opus-5-5' }}
       LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
       LANGSMITH_PROJECT: ecommerce-support-agent-ci
-      # Optional repo variables to swap models without code changes.
-      SUPPORT_AGENT_MODEL: ${{ vars.SUPPORT_AGENT_MODEL || 'anthropic:claude-opus-5-5' }}
-      SUPPORT_AGENT_JUDGE_MODEL: ${{ vars.SUPPORT_AGENT_JUDGE_MODEL || 'anthropic:claude-opus-5-5' }}
     steps:
-      - name: Skip when no model key is configured
-        if: env.ANTHROPIC_API_KEY == ''
-        run: echo "::notice::ANTHROPIC_API_KEY secret not set, skipping LLM evals."
+      - name: Decide whether to run
+        id: decide
+        run: |
+          if [ "$LLM_PROVIDER" = "anthropic" ] && [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping LLM evals: CI needs repo variable LLM_PROVIDER=anthropic and secret ANTHROPIC_API_KEY (LM Studio on your computer isn't reachable from GitHub)."
+          fi
       - uses: actions/checkout@v4
-        if: env.ANTHROPIC_API_KEY != ''
+        if: steps.decide.outputs.run == 'true'
       - uses: actions/setup-python@v5
-        if: env.ANTHROPIC_API_KEY != ''
+        if: steps.decide.outputs.run == 'true'
         with:
           python-version: "3.12"
           cache: pip
       - uses: actions/cache@v4
-        if: env.ANTHROPIC_API_KEY != ''
+        if: steps.decide.outputs.run == 'true'
         with:
           path: ~/.cache/chroma
           key: chroma-onnx-minilm-v1
-      - if: env.ANTHROPIC_API_KEY != ''
+      - if: steps.decide.outputs.run == 'true'
         run: pip install -e ".[dev]"
       - name: Run evals (logged to LangSmith when LANGSMITH_API_KEY is set)
-        if: env.ANTHROPIC_API_KEY != ''
+        if: steps.decide.outputs.run == 'true'
         run: |
           SAMPLE="${{ github.event.inputs.sample }}"
           if [ "${{ github.event_name }}" = "pull_request" ]; then SAMPLE=10; fi
@@ -76,7 +85,7 @@ jobs:
             python -m evals.run --judge --sample "$SAMPLE"
           fi
       - uses: actions/upload-artifact@v4
-        if: always() && env.ANTHROPIC_API_KEY != ''
+        if: always() && steps.decide.outputs.run == 'true'
         with:
           name: eval-results
           path: eval_results/

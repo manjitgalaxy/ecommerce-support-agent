@@ -1,7 +1,11 @@
 """Shared pytest setup.
 
 Every test runs offline against a fresh temporary database and vector index, so the
-suite needs no API key and never touches your real data/ folder.
+suite needs no LLM and never touches your real data/ folder.
+
+To also run the few live-model tests (marked `llm`), pick a provider explicitly:
+    LLM_PROVIDER=lmstudio pytest -m llm      # LM Studio running locally
+    LLM_PROVIDER=anthropic pytest -m llm     # ANTHROPIC_API_KEY set
 """
 
 import os
@@ -10,7 +14,12 @@ from pathlib import Path
 
 # Must happen before support_agent.config is imported anywhere (settings are cached).
 _TMP = Path(tempfile.mkdtemp(prefix="support-agent-tests-"))
-os.environ.setdefault("SUPPORT_AGENT_MODEL", "offline")
+# Offline unless you set LLM_PROVIDER on the command line. (Your .env is loaded later
+# and never overrides variables that are already set, so it can't switch tests online.)
+if "LLM_PROVIDER" not in os.environ:
+    os.environ["LLM_PROVIDER"] = "offline"
+    os.environ.setdefault("SUPPORT_AGENT_MODEL", "offline")
+    os.environ.setdefault("SUPPORT_AGENT_JUDGE_MODEL", "offline")
 os.environ["SUPPORT_AGENT_DB"] = str(_TMP / "shop.db")
 os.environ["SUPPORT_AGENT_CHROMA"] = str(_TMP / "chroma")
 os.environ["LANGSMITH_TRACING"] = "false"
@@ -46,5 +55,12 @@ def chat(graph):
     return _chat
 
 
-def has_llm_key() -> bool:
-    return bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("OPENAI_API_KEY"))
+def llm_ready() -> tuple[bool, str]:
+    """Is a real model configured and reachable? (LM Studio running, or a hosted key set.)"""
+    from support_agent.config import get_settings
+    from support_agent.llm import check_model
+
+    spec = get_settings().agent_model
+    if spec == "offline":
+        return False, "offline mode (set LLM_PROVIDER=lmstudio or anthropic to run)"
+    return check_model(spec)

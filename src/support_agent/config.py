@@ -18,11 +18,13 @@ except ImportError:  # pragma: no cover
     pass
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+PROVIDERS = ("lmstudio", "anthropic", "offline")
 PACKAGE_DIR = Path(__file__).resolve().parent
 
 
 @dataclass(frozen=True)
 class Settings:
+    provider: str  # the switch: "lmstudio" | "anthropic" | "offline"
     agent_model: str
     judge_model: str
     max_tokens: int
@@ -32,12 +34,15 @@ class Settings:
     currency: str
     db_path: Path
     chroma_path: Path
-    embeddings: str  # "local" | "hash"
+    embeddings: str  # "local" | "lmstudio" | "hash"
     collection: str
     chunk_size: int
     chunk_overlap: int
     top_k: int
     langsmith_project: str
+    lmstudio_base_url: str = "http://localhost:1234/v1"
+    lmstudio_timeout: float = 180.0
+    lmstudio_embedding_model: str = "text-embedding-nomic-embed-text-v1.5"
 
     @property
     def offline(self) -> bool:
@@ -61,13 +66,25 @@ def get_settings() -> Settings:
     store = cfg.get("store", {})
     paths = cfg.get("paths", {})
     rag = cfg.get("rag", {})
-    agent_model = os.getenv("SUPPORT_AGENT_MODEL", model.get("agent", "offline"))
+    provider = os.getenv("LLM_PROVIDER", model.get("provider", "lmstudio")).strip().lower()
+    if provider not in PROVIDERS:
+        raise ValueError(f"LLM_PROVIDER/model.provider must be one of {PROVIDERS}, got {provider!r}")
+    lmstudio = model.get("lmstudio", {})
+    pcfg = model.get(provider, {}) if provider != "offline" else {}
+    # .env can pick the model per provider: LMSTUDIO_MODEL, ANTHROPIC_JUDGE_MODEL, ...
+    env_prefix = provider.upper()
+    p_agent = os.getenv(f"{env_prefix}_MODEL") or pcfg.get("agent", "auto")
+    p_judge = os.getenv(f"{env_prefix}_JUDGE_MODEL") or pcfg.get("judge") or p_agent
+    default_agent = "offline" if provider == "offline" else f"{provider}:{p_agent}"
+    default_judge = "offline" if provider == "offline" else f"{provider}:{p_judge}"
+    agent_model = os.getenv("SUPPORT_AGENT_MODEL", default_agent)
     router = os.getenv("SUPPORT_AGENT_ROUTER", cfg.get("router", "llm"))
     if agent_model == "offline":
         router = "rules"  # no model to classify with
     return Settings(
         agent_model=agent_model,
-        judge_model=os.getenv("SUPPORT_AGENT_JUDGE_MODEL", model.get("judge", agent_model)),
+        provider=provider,
+        judge_model=os.getenv("SUPPORT_AGENT_JUDGE_MODEL", default_judge),
         max_tokens=int(model.get("max_tokens", 2048)),
         router=router,
         store_name=store.get("name", "ShopNest"),
@@ -82,6 +99,14 @@ def get_settings() -> Settings:
         top_k=int(rag.get("top_k", 3)),
         langsmith_project=os.getenv(
             "LANGSMITH_PROJECT", cfg.get("langsmith", {}).get("project", "ecommerce-support-agent")
+        ),
+        lmstudio_base_url=os.getenv(
+            "LMSTUDIO_BASE_URL", lmstudio.get("base_url", "http://localhost:1234/v1")
+        ).rstrip("/"),
+        lmstudio_timeout=float(lmstudio.get("timeout", 180)),
+        lmstudio_embedding_model=os.getenv(
+            "LMSTUDIO_EMBEDDING_MODEL",
+            rag.get("lmstudio_embedding_model", "text-embedding-nomic-embed-text-v1.5"),
         ),
     )
 

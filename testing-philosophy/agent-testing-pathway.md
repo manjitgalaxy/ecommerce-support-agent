@@ -35,10 +35,10 @@ step-by-step learning path with exercises in this repo. For exact commands, see
 | Playwright framework | Agent testing equivalent | In this repo |
 |---|---|---|
 | `playwright.config.ts` (browsers, baseURL, retries, workers) | **Eval config**: which model, judge model, thresholds, sample size, repeats | `config.yaml`, `evals/thresholds.yaml`, `--sample`, `--repeat` |
-| Browsers/projects (Chromium, WebKit) | **Models** (Opus, Haiku, a local model): run the same suite against each | `SUPPORT_AGENT_MODEL=...` |
+| Browsers/projects (Chromium, WebKit) | **Models/providers** (a local LM Studio model, hosted Claude): run the same suite against each | `LLM_PROVIDER=lmstudio` / `anthropic` |
 | Page Object Model (wrap selectors and actions) | **Tool layer + graph nodes**: the agent's "actions" are tools; test them like page objects, in isolation | `src/support_agent/tools/`, `tests/test_tools.py` |
 | Fixtures (`test.extend`, setup/teardown, test data) | **Fixtures + mock data**: a seeded DB, a built index, a frozen "today", fake models | `tests/conftest.py`, `db/seed.py`, `today: 2026-12-15` |
-| `page.route()` network mocking | **Tool/model mocks**: fake LLM responses, stubbed tools, offline mode | `test_llm_path_fake_model.py`, `SUPPORT_AGENT_MODEL=offline` |
+| `page.route()` network mocking | **Tool/model mocks**: fake LLM responses, a fake LM Studio server, stubbed tools, offline mode | `test_llm_path_fake_model.py`, `test_lmstudio_provider.py`, `LLM_PROVIDER=offline` |
 | Test data files / data-driven tests | **Eval dataset**: inputs + expected behaviour, one row per scenario | `evals/datasets/support_eval.yaml` |
 | Spec files (`*.spec.ts`) | **Test cases (pytest)** for deterministic parts + **eval cases** for agent behaviour | `tests/`, dataset |
 | `expect(locator).toHaveText()` | **Graders/scorers**: code checks (contains, intent, tools), LLM judge, human review | `evals/checks.py`, `evals/judge.py` |
@@ -73,7 +73,8 @@ None of this means "testing is fuzzy now". It means you push as much as possible
 
 ### 3.1 Config: what is under test and what is "good enough"
 Like `playwright.config.ts`, decide up front:
-- **System under test:** which model, prompt version, router mode (`config.yaml`).
+- **System under test:** which provider and model (`LLM_PROVIDER` in `.env`), prompt
+  version, router mode (`config.yaml`).
 - **Grader settings:** which judge model; keep it fixed when comparing agent changes.
 - **Thresholds:** the gate (`evals/thresholds.yaml`). Write them *before* you look at
   results, or you'll unconsciously set them to whatever you got.
@@ -94,8 +95,10 @@ in the prompt. Code is testable; prompt instructions are only *hopefully* follow
 - **Isolated state:** `conftest.py` builds a temp DB and index per test session.
 - **Fake model:** `FakeListChatModel` returns scripted replies so you can test the code
   *around* the model (JSON parsing, fallbacks, error handling) deterministically.
+- **Fake server:** `test_lmstudio_provider.py` starts a tiny HTTP server that answers
+  like LM Studio, so the real client code is tested without LM Studio running.
 - **Offline mode:** a rules-based stand-in for the whole LLM, so the full graph runs in CI
-  with no key. It's your "mock backend" for wiring tests.
+  with no model at all. It's your "mock backend" for wiring tests.
 
 ### 3.4 Test data: the eval dataset
 The dataset is the heart of agent testing, like a well-curated data file for data-driven
@@ -368,15 +371,17 @@ Do these in order. Each builds on the last. Commands are in
 - **Exercise 3:** run the offline eval, then edit a template in `respond_offline.py` to
   drop a key fact and watch which cases fail.
 
-### Stage 5: LLM-as-judge (2-3 days, needs a key)
+### Stage 5: LLM-as-judge (2-3 days, needs LM Studio or a Claude key)
 - Learn: rubrics, references, calibration.
 - **Exercise 1:** run `python -m evals.run --judge`. Read 10 judge reasons. Do you agree?
 - **Exercise 2:** hand-grade 15 answers yourself with the rubric, then compute how often
   you and the judge agree on pass/fail. Tweak the rubric wording if you disagree a lot.
 - **Exercise 3:** write a deliberately wrong reference for one case and see whether the
   judge blindly follows it. (Lesson: references must be correct.)
+- **Exercise 4:** grade the same run with a small local judge and with a bigger one
+  (`LMSTUDIO_JUDGE_MODEL`). How often do they disagree? That's why judges need calibrating.
 
-### Stage 6: Non-determinism (1-2 days, needs a key)
+### Stage 6: Non-determinism (1-2 days, needs LM Studio or a Claude key)
 - **Exercise:** run `python -m evals.run --repeat 5 --category returns`. Which cases are
   below 100%? Read their traces and decide: model problem, prompt problem, or a check
   that's too literal?
@@ -388,10 +393,14 @@ Do these in order. Each builds on the last. Commands are in
 - **Exercise 2:** remove the output guard from the graph temporarily and run the safety
   category. How many cases now fail? (Shows why layers matter.) Put it back.
 
-### Stage 8: Experiments and comparisons (1-2 days, needs keys)
-- **Exercise:** run the suite with `claude-opus-5-5` and with `claude-haiku-5-5` (same
-  judge). Compare in LangSmith: pass rate, which cases differ, latency and cost. Write a
-  one-paragraph recommendation as if for your team.
+### Stage 8: Experiments and comparisons (1-2 days)
+- **Exercise 1:** run the suite with two local models in LM Studio, a small one and a
+  bigger one (`LMSTUDIO_MODEL=...`), with the **same** judge. Compare pass rates, which
+  cases differ, and latency. Where does the small model fail: the JSON router, the facts,
+  or safety?
+- **Exercise 2 (with a Claude key):** compare your best local model with
+  `LLM_PROVIDER=anthropic`. Write a one-paragraph recommendation as if for your team:
+  quality, speed, cost, privacy.
 
 ### Stage 9: CI and the production loop (1-2 days)
 - **Exercise 1:** open a PR that breaks one safety behaviour. Watch CI block it.

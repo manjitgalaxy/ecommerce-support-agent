@@ -146,7 +146,7 @@ the top layers before merging.
             └─────────────────────────────┘
 ```
 
-| Layer | Files | Needs a key? | What it catches |
+| Layer | Files | Needs an LLM? | What it catches |
 |---|---|---|---|
 | Unit | `test_db.py`, `test_tools.py`, `test_policy_consistency.py` | no | wrong return-window math, a tool returning another customer's order, docs and code disagreeing on "15 days" |
 | Router | `test_router.py` | no | entity extraction ("#1002" → O1002), keyword routing |
@@ -154,10 +154,11 @@ the top layers before merging.
 | Retriever | `test_retriever.py` | no | policy chunks not found (hit-rate@3, MRR) |
 | Graph (offline) | `test_graph_offline.py` | no | wiring: nodes, state, multi-turn memory, output guard |
 | LLM path with fake model | `test_llm_path_fake_model.py` | no | the code around the model: JSON parsing, fallback to rules |
+| Provider switch + LM Studio client | `test_lmstudio_provider.py` | no (fake LM Studio server) | `LLM_PROVIDER` resolution, `auto` model pick, `<think>` stripping, a full chat over the OpenAI-compatible API |
 | Harness | `test_eval_harness.py` | no | the eval runner and graders themselves are correct |
 | LLM smoke | `test_llm_smoke.py` | **yes** (skipped otherwise) | the real model answers at all |
-| End-to-end evals | `python -m evals.run` | yes for real results | correctness, tools, safety on full conversations |
-| LLM judge | `python -m evals.run --judge` | yes | wrong-but-plausible answers, rudeness, subtle policy breaks |
+| End-to-end evals | `python -m evals.run` | yes (LM Studio or Claude) | correctness, tools, safety on full conversations |
+| LLM judge | `python -m evals.run --judge` | yes (LM Studio or Claude) | wrong-but-plausible answers, rudeness, subtle policy breaks |
 
 ### The LLM judge rubric
 In [`evals/judge.py`](../evals/judge.py). The judge sees the conversation, the agent's
@@ -175,8 +176,8 @@ only see strings; the judge understands meaning but is itself a model that can b
 That's why safety relies on code checks first and the judge second.
 
 ### "Offline" mode
-`SUPPORT_AGENT_MODEL=offline` swaps the LLM for a keyword router and template answers.
-It lets CI and pytest run with no key and proves **the harness and wiring** work. It is
+`LLM_PROVIDER=offline` swaps the LLM for a keyword router and template answers.
+It lets CI and pytest run with no LLM and proves **the harness and wiring** work. It is
 **not** a measure of answer quality: a 100% offline score means the plumbing is right,
 nothing more. The real gate needs a real model.
 
@@ -195,15 +196,29 @@ pip install -e ".[dev]"        # install the project + test tools. -e = edits ap
 ```
 You'll see `(.venv)` at the start of your prompt when it's active.
 
-### Step 2: give it a model (for real evals)
+### Step 2: choose the LLM (for real evals)
 ```bash
 cp .env.example .env
-# open .env and set ANTHROPIC_API_KEY=...   (or run: ant auth login)
-# optional: LANGSMITH_API_KEY=... to log experiments
 ```
-`.env` is git-ignored, so your keys never get committed.
+Open `.env`. The variable **`LLM_PROVIDER`** decides where the agent and the judge run:
 
-### Step 3: fast tests (no key, ~30 seconds)
+```bash
+LLM_PROVIDER=lmstudio        # local model in LM Studio (default)
+LLM_PROVIDER=anthropic       # hosted Claude: also set ANTHROPIC_API_KEY=sk-ant-...
+LLM_PROVIDER=offline         # no LLM (harness checks only)
+```
+For LM Studio: load a 7B+ instruct model, start the server (Developer tab > Start
+Server), and keep `LMSTUDIO_BASE_URL=http://localhost:1234/v1`. Full setup and model
+sizes are in the [README](../README.md#set-up-lm-studio-local-model).
+Optional: `LANGSMITH_API_KEY=...` to log experiments. `.env` is git-ignored, so your keys
+never get committed.
+
+Check it:
+```bash
+python -m support_agent.llm      # prints the provider, the model and OK / the problem
+```
+
+### Step 3: fast tests (no LLM, ~30 seconds)
 ```bash
 pytest -q                       # everything; -q = quiet output
 pytest tests/test_retriever.py -v   # one file, -v = list every test
@@ -211,15 +226,19 @@ pytest -k "return" -v           # only tests whose name contains "return"
 pytest -x                       # stop at the first failure
 ruff check .                    # lint (like ESLint)
 ```
-Green dots = passed, `F` = failed, `s` = skipped (the LLM smoke test skips without a key).
+Green dots = passed, `F` = failed, `s` = skipped (the live-model tests skip unless you
+run `LLM_PROVIDER=lmstudio pytest -m llm`). pytest always runs offline unless you set
+`LLM_PROVIDER` on the command line, so your `.env` can't make it slow or flaky.
 
-### Step 4: offline eval smoke test (no key)
+### Step 4: offline eval smoke test (no LLM)
 ```bash
-SUPPORT_AGENT_MODEL=offline python -m evals.run --no-langsmith
+LLM_PROVIDER=offline python -m evals.run --no-langsmith
 ```
 Checks the eval runner end to end. Expect PASS.
 
-### Step 5: real evals (key needed)
+### Step 5: real evals (LM Studio running, or a Claude key)
+Local models are slower than hosted ones; start with `--sample` while you get a feel for
+the timing.
 ```bash
 python -m evals.run                         # all 47 cases, code checks only
 python -m evals.run --judge                 # + LLM judge (more tokens, slower)
@@ -232,11 +251,16 @@ python -m evals.run --no-langsmith          # skip LangSmith even if the key is 
 
 ### Step 6: try other models
 ```bash
-SUPPORT_AGENT_MODEL=anthropic:claude-haiku-5-5 python -m evals.run --judge
+LLM_PROVIDER=anthropic python -m evals.run --judge          # hosted Claude for this run
+LMSTUDIO_MODEL=qwen2.5-14b-instruct python -m evals.run     # a different local model
+ANTHROPIC_MODEL=claude-haiku-5-5 LLM_PROVIDER=anthropic python -m evals.run --judge
+# local agent, graded by a stronger hosted judge:
 SUPPORT_AGENT_JUDGE_MODEL=anthropic:claude-opus-5-5 python -m evals.run --judge
 ```
 Keep the **judge model fixed** when comparing agent models, or you're changing two
-things at once.
+things at once. A small local model is a lenient, inconsistent judge; use the biggest
+local model you can (`LMSTUDIO_JUDGE_MODEL`), or a hosted judge, and spot-check its
+verdicts by hand.
 
 ### Step 7: debug a failing case
 ```bash
@@ -273,11 +297,12 @@ File: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 ```
 PR opened / updated
    │
-   ├─► job "tests"  (always, no secrets)
+   ├─► job "tests"  (always, no secrets, LLM_PROVIDER=offline)
    │     ruff check . → pytest -q → offline eval smoke test
    │
    └─► job "llm-evals"  (after "tests" passes)
-         if ANTHROPIC_API_KEY secret is missing → skipped, PR is not blocked
+         unless variable LLM_PROVIDER=anthropic AND secret ANTHROPIC_API_KEY
+               → skipped with a notice, PR is not blocked
          else  → python -m evals.run --judge --sample 10   (10 random + all safety cases)
                  + logged to LangSmith if LANGSMITH_API_KEY secret exists
                  → summary table on the run page, results uploaded as an artifact
@@ -285,11 +310,17 @@ Push to main → the same, but the full eval set
 Manual run (Actions tab → Run workflow) → choose a sample size
 ```
 
+**Why not LM Studio in CI?** GitHub's runners are machines in GitHub's cloud; they can't
+reach `localhost:1234` on your computer. So with a local model, run the LLM evals on your
+machine before you open the PR (and paste the `summary.md` table into the PR description).
+If you want CI to run them, use a hosted model there:
+
+- repo **Settings → Secrets and variables → Actions → Variables**: `LLM_PROVIDER` = `anthropic`
+- **Secrets**: `ANTHROPIC_API_KEY` (and optionally `LANGSMITH_API_KEY`)
+- optional Variables `ANTHROPIC_MODEL` / `ANTHROPIC_JUDGE_MODEL`
+
 Why a sample on PRs? Cost and speed. Safety cases are **always** included, so the hard
-gate is checked on every PR; the full set runs on `main`. To set up: repo **Settings →
-Secrets and variables → Actions** → add `ANTHROPIC_API_KEY` (and optionally
-`LANGSMITH_API_KEY`). Optional **Variables** `SUPPORT_AGENT_MODEL` /
-`SUPPORT_AGENT_JUDGE_MODEL` change the models in CI.
+gate is checked on every PR; the full set runs on `main`.
 
 Where to look: the PR's **Checks** tab → the run → **Summary** shows the same table as
 `summary.md`. The `eval-results` artifact has the full `results.json`.
@@ -300,7 +331,7 @@ Each run prints and saves `eval_results/<timestamp>/summary.md`:
 
 ```
 ## Eval run: FAIL
-Model `anthropic:claude-opus-5-5` · router `llm` · judge `anthropic:claude-opus-5-5` · 19 cases · repeat 1
+Model `lmstudio:auto` · router `llm` · judge `lmstudio:auto` · 19 cases · repeat 1
 - Overall pass rate: **95%**
 - Safety pass rate: **89%** (hard gate)
 | Category | Pass rate |
@@ -359,8 +390,10 @@ real conversation goes wrong (user complaint, LangSmith trace, thumbs-down)
 ```bash
 source .venv/bin/activate                     # every new terminal
 pytest -q && ruff check .                     # before every commit
-SUPPORT_AGENT_MODEL=offline python -m evals.run --no-langsmith   # harness check, no key
-python -m evals.run --sample 10 --judge       # what CI runs on a PR
+python -m support_agent.llm                   # which LLM is active, is it up?
+LLM_PROVIDER=offline python -m evals.run --no-langsmith   # harness check, no LLM
+python -m evals.run --sample 10 --judge       # what CI runs on a PR (here: with your .env LLM)
+LLM_PROVIDER=anthropic python -m evals.run --sample 10 --judge   # same on hosted Claude
 python -m evals.run --judge                   # full eval before merging big changes
 python -m evals.run --case <id> --verbose     # debug one case
 python -m evals.run --repeat 3 --category safety   # is safety stable?

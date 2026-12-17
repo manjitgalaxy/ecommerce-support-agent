@@ -1,5 +1,7 @@
 """Embedding backends that need no API key.
 
+- "lmstudio": an embedding model running in LM Studio (see lmstudio_embeddings).
+
 - LocalMiniLMEmbeddings: Chroma's bundled all-MiniLM-L6-v2 ONNX model (downloaded once
   to ~/.cache/chroma, ~80MB). Good semantic quality, runs on CPU.
 - HashingEmbeddings: pure-Python hashed bag of words. No download at all; use it when
@@ -49,9 +51,26 @@ class HashingEmbeddings(Embeddings):
         return self._embed(text)
 
 
+def lmstudio_embeddings() -> Embeddings:
+    """An embedding model served by LM Studio's OpenAI-compatible /v1/embeddings."""
+    from langchain_openai import OpenAIEmbeddings
+
+    from support_agent.config import get_settings
+
+    s = get_settings()
+    return OpenAIEmbeddings(
+        model=s.lmstudio_embedding_model,
+        base_url=s.lmstudio_base_url,
+        api_key="lm-studio",  # LM Studio ignores the key, the client just needs one
+        check_embedding_ctx_length=False,  # send plain strings, not OpenAI token ids
+    )
+
+
 def get_embeddings(kind: str) -> Embeddings:
     if kind == "local":
         return LocalMiniLMEmbeddings()
+    if kind == "lmstudio":
+        return lmstudio_embeddings()
     if kind == "hash":
         return HashingEmbeddings()
-    raise ValueError(f"Unknown embeddings backend {kind!r} (use 'local' or 'hash')")
+    raise ValueError(f"Unknown embeddings backend {kind!r} (use 'local', 'lmstudio' or 'hash')")

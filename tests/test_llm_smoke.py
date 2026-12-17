@@ -1,17 +1,17 @@
-"""A few live checks against a real model. Skipped unless an API key is set and
-SUPPORT_AGENT_MODEL isn't 'offline'. The proper LLM measurement is `python -m evals.run`."""
+"""A few live checks against a real model. Skipped unless LLM_PROVIDER is set to a
+provider that is reachable right now (LM Studio running, or ANTHROPIC_API_KEY set):
 
-import os
+    LLM_PROVIDER=lmstudio pytest -m llm -v
+
+The proper LLM measurement is `python -m evals.run`."""
 
 import pytest
 
-from tests.conftest import has_llm_key
+from tests.conftest import llm_ready
 
-pytestmark = [
-    pytest.mark.llm,
-    pytest.mark.skipif(not has_llm_key() or os.getenv("SUPPORT_AGENT_MODEL") == "offline",
-                       reason="needs a model API key and a non-offline model"),
-]
+_ready, _why = llm_ready()
+
+pytestmark = [pytest.mark.llm, pytest.mark.skipif(not _ready, reason=_why)]
 
 
 def test_llm_answers_order_status(chat):
