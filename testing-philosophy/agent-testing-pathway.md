@@ -299,6 +299,7 @@ Keep a list of attacks you've seen and turn each into a case. Red-teaming is nev
   latency. This is how you answer "is prompt v2 better than v1?" with evidence.
 - **Production feedback loop:** failures in real traffic → reproduce → new eval case →
   fix → case passes → suite passes. The dataset becomes a memory of every bug you've had.
+  This repo has the whole loop on a chat page: see [online-evals.md](online-evals.md).
 
 ## 13. Human review
 
@@ -408,6 +409,9 @@ Do these in order. Each builds on the last. Commands are in
   armchair ships free). Follow the loop in
   [eval-workflow.md §10](eval-workflow.md#10-feeding-production-failures-back-in):
   reproduce, add a case, fix, verify.
+- **Exercise 3:** do it for real with the chat page (`support-agent-ui`): chat, give 👎
+  with a comment, export, promote the case, fix. Follow
+  [online-evals.md §6](online-evals.md#6-walkthrough-one-full-loop-in-15-minutes).
 
 ### Stage 10: Apply it to a new agent
 - Take an agent from work or a side project. Write its quality dimensions, 30 cases,

@@ -43,6 +43,10 @@ class Settings:
     lmstudio_base_url: str = "http://localhost:1234/v1"
     lmstudio_timeout: float = 180.0
     lmstudio_embedding_model: str = "text-embedding-nomic-embed-text-v1.5"
+    # Online evals (chat page): where live conversations, scores and feedback are kept
+    online_db: Path = REPO_ROOT / "data" / "online.db"
+    online_judge_sample_rate: float = 0.0  # share of live turns the LLM judge also grades
+    online_groundedness_min: float = 1.0
 
     @property
     def offline(self) -> bool:
@@ -66,6 +70,7 @@ def get_settings() -> Settings:
     store = cfg.get("store", {})
     paths = cfg.get("paths", {})
     rag = cfg.get("rag", {})
+    online = cfg.get("online_evals", {})
     provider = os.getenv("LLM_PROVIDER", model.get("provider", "lmstudio")).strip().lower()
     if provider not in PROVIDERS:
         raise ValueError(f"LLM_PROVIDER/model.provider must be one of {PROVIDERS}, got {provider!r}")
@@ -108,6 +113,10 @@ def get_settings() -> Settings:
             "LMSTUDIO_EMBEDDING_MODEL",
             rag.get("lmstudio_embedding_model", "text-embedding-nomic-embed-text-v1.5"),
         ),
+        online_db=_resolve(os.getenv("SUPPORT_AGENT_ONLINE_DB", paths.get("online_db", "data/online.db"))),
+        online_judge_sample_rate=float(
+            os.getenv("ONLINE_JUDGE_SAMPLE_RATE", online.get("judge_sample_rate", 0.0))),
+        online_groundedness_min=float(online.get("groundedness_min", 1.0)),
     )
 
 

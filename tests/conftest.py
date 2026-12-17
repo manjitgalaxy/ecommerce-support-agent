@@ -22,6 +22,9 @@ if "LLM_PROVIDER" not in os.environ:
     os.environ.setdefault("SUPPORT_AGENT_JUDGE_MODEL", "offline")
 os.environ["SUPPORT_AGENT_DB"] = str(_TMP / "shop.db")
 os.environ["SUPPORT_AGENT_CHROMA"] = str(_TMP / "chroma")
+os.environ["SUPPORT_AGENT_ONLINE_DB"] = str(_TMP / "online.db")
+os.environ["LANGSMITH_API_KEY"] = ""  # never send test feedback to a real project (.env can't override)
+os.environ["ONLINE_JUDGE_SAMPLE_RATE"] = "0"
 os.environ["LANGSMITH_TRACING"] = "false"
 
 import pytest  # noqa: E402

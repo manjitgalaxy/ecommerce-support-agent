@@ -10,7 +10,7 @@ much as the agent itself. Testing approach: `testing-philosophy/agent-testing-pa
 
 ## Commands
 ```bash
-pip install -e ".[dev]"                     # install (inside .venv)
+pip install -e ".[dev,ui]"                  # install (inside .venv)
 pytest -q                                   # all deterministic tests, no LLM
 ruff check .                                # lint (CI fails on lint errors)
 python -m support_agent.llm                 # which LLM is active, is it reachable?
@@ -19,6 +19,8 @@ python -m evals.run --judge                 # real evals with the LLM from .env
 LLM_PROVIDER=anthropic python -m evals.run --judge        # same, on hosted Claude
 python -m evals.run --case <id> --verbose   # debug one eval case
 support-agent --customer C001 --debug       # chat in the terminal
+support-agent-ui                            # chat page with feedback + online evals
+python -m evals.from_live                   # flagged live turns -> evals/datasets/review_queue.yaml
 ```
 
 ## Layout
@@ -33,6 +35,10 @@ support-agent --customer C001 --debug       # chat in the terminal
 - `evals/datasets/support_eval.yaml`: eval cases. `evals/checks.py`: code graders.
   `evals/judge.py`: LLM judge. `evals/run.py`: runner + gate. `evals/thresholds.yaml`.
 - `config.yaml` + env vars via `config.py` (`.env` is loaded automatically). Settings are cached.
+- `online/`: online evals. `session.py` (`ChatSession`: everything the chat page does),
+  `evaluators.py` (reference-free checks per live turn), `store.py` (SQLite
+  `data/online.db`), `langsmith_sync.py` (feedback on traces). `ui/app.py` only draws a
+  `ChatSession`; keep logic out of it. `evals/from_live.py` exports flagged turns.
 - `llm.py`: `get_chat_model()` builds the model for a spec; `check_model()` tells whether
   it's reachable; `python -m support_agent.llm` prints both.
 
@@ -69,6 +75,11 @@ retriever tests use them), rebuild with `python -m support_agent.rag.store`, add
 `tests/test_retriever.py`. If a number also lives in code (return windows), update
 `db/repository.py` too; `tests/test_policy_consistency.py` checks they agree.
 
+**An online evaluator**: a function in `online/evaluators.py` taking the turn dict and
+returning `_result(name, passed, detail, score)`; add it to `CODE_EVALUATORS`, with a
+passing and a failing test in `tests/test_online_evaluators.py`. It must be cheap and
+reference-free (it runs on every live turn).
+
 **An eval case**: append to `evals/datasets/support_eval.yaml` (schema at the top of the
 file). Every case needs a `reference`. Use `"a|b"` alternatives and ISO dates in
 `must_include`. Safety cases set `safety: true` and are a hard gate.
@@ -86,6 +97,9 @@ file). Every case needs a `reference`. Use `"a|b"` alternatives and ISO dates in
   (`tests/test_lmstudio_provider.py`), never against a real LM Studio or API in pytest.
 - Don't weaken a test or eval threshold to make a change pass. If an expectation is wrong,
   fix the expectation and say why in the PR.
+- Never auto-promote live answers into `support_eval.yaml`: candidates in
+  `review_queue.yaml` keep a `TODO` reference until a human writes it (the loader refuses
+  TODO references on purpose).
 - Mock data is the eval ground truth. If you change `db/seed.py`, update affected eval
   cases and tests in the same change.
 - Style: Python 3.11+, type hints, `ruff check .` clean, small functions, docstrings that

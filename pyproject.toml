@@ -27,10 +27,13 @@ dependencies = [
 
 [project.optional-dependencies]
 ollama = ["langchain-ollama>=1.0"]
+# the chat page (support-agent-ui): feedback + online evals
+ui = ["streamlit>=1.40"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 support-agent = "support_agent.cli:main"
+support-agent-ui = "support_agent.ui.launch:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

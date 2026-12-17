@@ -40,6 +40,7 @@ store:
 paths:
   db: data/shop.db
   chroma: data/chroma
+  online_db: data/online.db   # chat page: conversations, online eval scores, feedback
 
 rag:
   # "local"    = Chroma's bundled MiniLM ONNX model, runs inside Python on your CPU
@@ -54,6 +55,17 @@ rag:
   chunk_size: 500
   chunk_overlap: 80
   top_k: 3
+
+# Online evals: score every live turn from the chat page (support-agent-ui) in the
+# background. The code checks always run (free, instant). The LLM judge is optional
+# because it costs a model call per graded turn.
+online_evals:
+  # 0.0 = never, 0.2 = grade 1 in 5 live turns, 1.0 = every turn.
+  # Override for one run: ONLINE_JUDGE_SAMPLE_RATE=1 support-agent-ui
+  judge_sample_rate: 0.0
+  # Share of facts (dates, amounts, day counts, order ids) in an answer that must be
+  # found in the tool results. 1.0 = every one.
+  groundedness_min: 1.0
 
 langsmith:
   project: ecommerce-support-agent

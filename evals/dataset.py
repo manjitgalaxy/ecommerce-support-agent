@@ -55,3 +55,6 @@ def validate(cases: list[Case]) -> None:
             raise ValueError(f"{c.id}: unknown tools {bad_tools}")
         if not c.expected.get("reference"):
             raise ValueError(f"{c.id}: every case needs a reference answer for the judge")
+        if str(c.expected["reference"]).strip().upper().startswith("TODO"):
+            raise ValueError(f"{c.id}: reference still says TODO; review the case before "
+                             "adding it (see evals/from_live.py)")

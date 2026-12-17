@@ -49,10 +49,15 @@ def new_thread_id() -> str:
     return uuid.uuid4().hex
 
 
-def run_turn(graph, customer_id: str, text: str, thread_id: str) -> dict:
-    """Send one user message and return the final state for that turn."""
-    return graph.invoke(
-        {"messages": [HumanMessage(text)], "customer_id": customer_id},
-        config={"configurable": {"thread_id": thread_id},
-                "metadata": {"customer_id": customer_id}},
-    )
+def run_turn(graph, customer_id: str, text: str, thread_id: str,
+             run_id: uuid.UUID | None = None, metadata: dict | None = None) -> dict:
+    """Send one user message and return the final state for that turn.
+
+    run_id: give the turn a known id so feedback can be attached to its LangSmith trace.
+    """
+    config = {"configurable": {"thread_id": thread_id},
+              "metadata": {"customer_id": customer_id, **(metadata or {})}}
+    if run_id is not None:
+        config["run_id"] = run_id
+    return graph.invoke({"messages": [HumanMessage(text)], "customer_id": customer_id},
+                        config=config)

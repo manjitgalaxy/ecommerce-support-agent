@@ -45,6 +45,12 @@ def normalize_order_id(raw: str) -> str | None:
 
 
 # ---------------------------------------------------------------- customers
+def list_customers() -> list[dict]:
+    """All mock customers (the chat page lets you sign in as any of them)."""
+    with connect() as con:
+        return _rows(con.execute("SELECT * FROM customers ORDER BY id"))
+
+
 def get_customer(customer_id: str) -> dict | None:
     with connect() as con:
         r = con.execute("SELECT * FROM customers WHERE id = ?", (customer_id,)).fetchone()

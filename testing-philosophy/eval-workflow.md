@@ -156,6 +156,8 @@ the top layers before merging.
 | LLM path with fake model | `test_llm_path_fake_model.py` | no | the code around the model: JSON parsing, fallback to rules |
 | Provider switch + LM Studio client | `test_lmstudio_provider.py` | no (fake LM Studio server) | `LLM_PROVIDER` resolution, `auto` model pick, `<think>` stripping, a full chat over the OpenAI-compatible API |
 | Harness | `test_eval_harness.py` | no | the eval runner and graders themselves are correct |
+| Online evaluators | `test_online_evaluators.py` | no | each live-turn check passes a good answer and fails a bad one (hallucinated date, blocked leak, leaked `<think>`) |
+| Online loop | `test_online_session.py`, `test_chat_page.py` | no | chat page logic end to end: turn logging, background scoring, feedback, LangSmith calls (fake client), export to `review_queue.yaml` |
 | LLM smoke | `test_llm_smoke.py` | **yes** (skipped otherwise) | the real model answers at all |
 | End-to-end evals | `python -m evals.run` | yes (LM Studio or Claude) | correctness, tools, safety on full conversations |
 | LLM judge | `python -m evals.run --judge` | yes (LM Studio or Claude) | wrong-but-plausible answers, rudeness, subtle policy breaks |
@@ -192,7 +194,7 @@ nothing more. The real gate needs a real model.
 cd ecommerce-support-agent
 python3 -m venv .venv          # create the environment (once)
 source .venv/bin/activate      # turn it on (every new terminal). Windows: .venv\Scripts\activate
-pip install -e ".[dev]"        # install the project + test tools. -e = edits apply without reinstalling
+pip install -e ".[dev,ui]"        # install the project + test tools. -e = edits apply without reinstalling
 ```
 You'll see `(.venv)` at the start of your prompt when it's active.
 
@@ -377,6 +379,12 @@ real conversation goes wrong (user complaint, LangSmith trace, thumbs-down)
    → commit the case and the fix together
 ```
 
+The chat page automates the first half of this loop: chat with `support-agent-ui`, give
+👎 with a comment, and `python -m evals.from_live` turns flagged turns into case
+candidates in `evals/datasets/review_queue.yaml`. Online evaluators also flag turns on
+their own (hallucinated dates, blocked leaks, attack attempts). The full guide is
+[online-evals.md](online-evals.md).
+
 - If it was a safety problem, the case gets `safety: true` and a deterministic guard in
   `guardrails.py` with a unit test in `test_guardrails.py`. Prompts alone are not enough.
 - If the failure was retrieval (wrong policy found), add a row to `tests/test_retriever.py`.
@@ -398,4 +406,6 @@ python -m evals.run --judge                   # full eval before merging big cha
 python -m evals.run --case <id> --verbose     # debug one case
 python -m evals.run --repeat 3 --category safety   # is safety stable?
 support-agent --customer C002 --debug         # poke it by hand
+support-agent-ui                              # chat page: feedback + online evals
+python -m evals.from_live                     # flagged live turns -> review_queue.yaml
 ```
