@@ -1,0 +1,32 @@
+# Central settings. Environment variables (see .env.example) override these.
+
+model:
+  # "provider:model" string passed to LangChain's init_chat_model, or "offline".
+  agent: anthropic:claude-opus-5-5
+  judge: anthropic:claude-opus-5-5
+  max_tokens: 2048
+
+# "llm" = the model classifies intent; "rules" = deterministic keyword router.
+router: llm
+
+store:
+  name: ShopNest
+  # Fixed "today" so return windows and dates are reproducible in tests and evals.
+  today: "2026-12-15"
+  currency: USD
+
+paths:
+  db: data/shop.db
+  chroma: data/chroma
+
+rag:
+  # "local" = Chroma's bundled MiniLM ONNX model (downloaded once, ~80MB, no key)
+  # "hash"  = dependency-free hashing embedding (offline fallback, lower quality)
+  embeddings: local
+  collection: store_policies
+  chunk_size: 500
+  chunk_overlap: 80
+  top_k: 3
+
+langsmith:
+  project: ecommerce-support-agent
