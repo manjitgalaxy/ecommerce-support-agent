@@ -8,12 +8,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
+:root{color-scheme:light;
   --bg:light-dark(#ffffff,#1f1f1f);--ink:light-dark(#202124,#e8eaed);--mute:light-dark(#5f6368,#9aa0a6);
   --blue:light-dark(#1a73e8,#8ab4f8);--onblue:light-dark(#ffffff,#202124);--warn:light-dark(#d93025,#f28b82);
   --line:light-dark(#dadce0,#3c4043);--head:light-dark(#f8f9fa,#28292a);
   --panel:light-dark(#f8f9fa,#28292a);--code:light-dark(#f1f3f4,#303134)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Roboto,system-ui,sans-serif;overflow-x:clip}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
@@ -65,7 +64,7 @@ footer{padding:36px 0 60px;color:var(--mute);font-size:14px}
     <div class="hero">
       <figure class="diagram" style="margin:0">
 <pre class="mermaid">
-flowchart LR
+flowchart TB
   U(["Customer or tester"]) -->|types a message| UI["Terminal chat<br/>support-agent<br/>or chat page<br/>support-agent-ui"]
   UI --> G["LangGraph agent<br/>guard, route, tools, answer, guard"]
   G -->|SQL queries| DB[("SQLite<br/>customers, products,<br/>orders")]
@@ -573,15 +572,9 @@ flowchart TD
 {
   const nodes = [...document.querySelectorAll('pre.mermaid')];
   nodes.forEach(n => { n.dataset.src = n.innerHTML; });
-  const isDark = () => {
-    const t = document.documentElement.dataset.theme;
-    if (t === 'dark') return true;
-    if (t === 'light') return false;
-    return matchMedia('(prefers-color-scheme: dark)').matches;
-  };
   const draw = async () => {
     if (!window.mermaid) return;
-    const dark = isDark();
+    const dark = false;  // always the light theme, even when the computer is in dark mode
     const narrow = innerWidth < 700;
     mermaid.initialize({
       startOnLoad: false, securityLevel: 'strict', theme: 'base',
@@ -615,8 +608,6 @@ flowchart TD
     catch (e) { console.error(e); }
   };
   draw();
-  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
 }
 </script>
 </body>
