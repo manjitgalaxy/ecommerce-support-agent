@@ -6,31 +6,32 @@
 <title>ShopNest agent visual guide</title>
 <meta name="claude:search" content="A visual guide to a mock e-commerce support chatbot built for practising AI agent testing. Flowcharts and sequence diagrams show what happens on each chat turn, how the router, tools, policy search and guardrails work, what happens when evals run, how online evals and user feedback become new eval cases, and how pytest and CI are layered. A long single page with a section menu, like an architecture explainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#14201c,#e9f1ec);--mute:light-dark(#4b5a55,#a9bab3);
-  --green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--line:light-dark(#d5dfdb,#24352f);
-  --panel:light-dark(#f4f8f5,#13211d);--code:light-dark(#eef3f0,#1a2b26)}
+  --bg:light-dark(#ffffff,#1f1f1f);--ink:light-dark(#202124,#e8eaed);--mute:light-dark(#5f6368,#9aa0a6);
+  --blue:light-dark(#1a73e8,#8ab4f8);--onblue:light-dark(#ffffff,#202124);--warn:light-dark(#d93025,#f28b82);
+  --line:light-dark(#dadce0,#3c4043);--head:light-dark(#f8f9fa,#28292a);
+  --panel:light-dark(#f8f9fa,#28292a);--code:light-dark(#f1f3f4,#303134)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Roboto,system-ui,sans-serif;overflow-x:clip}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
 html{scroll-padding-top:72px;scroll-behavior:smooth}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.08;margin:0}
+h1,h2,h3{font-family:Roboto,system-ui,sans-serif;font-weight:500;line-height:1.15;margin:0}
 h1{font-size:clamp(32px,5.2vw,52px)}h2{font-size:clamp(26px,3.6vw,38px);margin-bottom:12px}h3{font-size:20px;margin:28px 0 8px}
 a{color:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-header{background:var(--green);color:#fff;padding:44px 0 36px}
-header p{color:var(--lime);max-width:68ch;font-size:17px;margin:14px 0 0}
+header{background:var(--head);color:var(--ink);padding:44px 0 36px;border-bottom:1px solid var(--line)}
+header p{color:var(--mute);max-width:68ch;font-size:17px;margin:14px 0 0}
 .hero{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:28px}
-.hero .diagram{border-radius:10px;padding:18px}
+.hero .diagram{border-radius:10px;padding:18px;background:var(--bg)}
 nav{position:static;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
 @media(min-width:900px){nav{position:sticky;top:0}}
 nav .scroll{display:flex;gap:6px;padding:10px 20px;max-width:1240px;margin:0 auto;white-space:nowrap}
 nav a{flex:none;text-decoration:none;padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--mute)}
-nav a:hover,nav a:focus-visible{background:var(--panel);color:var(--ink);outline:2px solid var(--green)}
+nav a:hover,nav a:focus-visible{background:var(--panel);color:var(--blue);outline:2px solid var(--blue)}
 section{padding:48px 0;border-bottom:1px solid var(--line)}
 section>.wrap>p,.wrap>ul,.wrap>ol{max-width:72ch}
 .lede{font-size:18px;color:var(--mute);max-width:72ch;margin:0 0 20px}
@@ -38,17 +39,18 @@ section>.wrap>p,.wrap>ul,.wrap>ol{max-width:72ch}
 .diagram .mermaid{margin:0;text-align:center;background:none;min-height:60px}
 .diagram .mermaid:not([data-done]){font-size:12px;color:var(--mute);white-space:pre;text-align:left}
 figcaption{font-size:14px;color:var(--mute);margin-top:10px}
+.diagram .mermaid .node polygon{fill:light-dark(#e8f0fe,#283a52)!important;stroke:var(--blue)!important}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:18px 0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
 .card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;font-size:15px;color:var(--mute)}
 .card code{font-size:13px}
-.warn{border-left:4px solid var(--coral);background:var(--panel);padding:12px 16px;border-radius:0 8px 8px 0;max-width:72ch}
+.warn{border-left:4px solid var(--warn);background:var(--panel);padding:12px 16px;border-radius:0 8px 8px 0;max-width:72ch}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;color:var(--mute);font-weight:600}
 .steps{counter-reset:s;list-style:none;padding:0}
 .steps li{counter-increment:s;position:relative;padding:6px 0 6px 40px}
-.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:28px;height:28px;border-radius:50%;background:var(--blue);color:var(--onblue);font-weight:500;font-size:14px;display:grid;place-items:center}
 footer{padding:36px 0 60px;color:var(--mute);font-size:14px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
@@ -586,18 +588,23 @@ flowchart TD
       flowchart: { useMaxWidth: !narrow, htmlLabels: true, curve: 'basis' },
       sequence: { useMaxWidth: !narrow, mirrorActors: false },
       themeVariables: {
-        fontFamily: 'Inter, system-ui, sans-serif', fontSize: '14px',
-        primaryColor: dark ? '#173a32' : '#e6f5c8',
-        primaryTextColor: dark ? '#e9f1ec' : '#14201c',
-        primaryBorderColor: dark ? '#4f8f7e' : '#00463c',
-        lineColor: dark ? '#8fb3a7' : '#00463c',
-        secondaryColor: dark ? '#13211d' : '#f4f8f5',
-        tertiaryColor: dark ? '#0d1714' : '#ffffff',
-        clusterBkg: dark ? '#10201b' : '#f4f8f5',
-        clusterBorder: dark ? '#2f5248' : '#b9cfc6',
-        actorBkg: dark ? '#173a32' : '#e6f5c8', actorBorder: dark ? '#4f8f7e' : '#00463c',
-        noteBkgColor: dark ? '#3a2420' : '#fff1ed', noteBorderColor: '#ff6f59',
-        noteTextColor: dark ? '#f6d9d2' : '#5a2016'
+        fontFamily: 'Roboto, system-ui, sans-serif', fontSize: '14px',
+        primaryColor: dark ? '#303134' : '#ffffff',
+        primaryTextColor: dark ? '#e8eaed' : '#202124',
+        primaryBorderColor: dark ? '#5f6368' : '#dadce0',
+        lineColor: dark ? '#9aa0a6' : '#80868b',
+        textColor: dark ? '#e8eaed' : '#202124',
+        secondaryColor: dark ? '#28292a' : '#f8f9fa',
+        tertiaryColor: dark ? '#1f1f1f' : '#ffffff',
+        clusterBkg: dark ? '#28292a' : '#f8f9fa',
+        clusterBorder: dark ? '#3c4043' : '#dadce0',
+        edgeLabelBackground: dark ? '#28292a' : '#f8f9fa',
+        actorBkg: dark ? '#303134' : '#e8f0fe', actorBorder: dark ? '#8ab4f8' : '#1a73e8',
+        actorTextColor: dark ? '#e8eaed' : '#202124',
+        signalColor: dark ? '#9aa0a6' : '#5f6368', signalTextColor: dark ? '#e8eaed' : '#202124',
+        activationBkgColor: dark ? '#303134' : '#e8f0fe',
+        noteBkgColor: dark ? '#3c3a2e' : '#fef7e0', noteBorderColor: dark ? '#fdd663' : '#f9ab00',
+        noteTextColor: dark ? '#fde293' : '#3c4043'
       }
     });
     for (const n of nodes) {
