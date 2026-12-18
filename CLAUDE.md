@@ -46,8 +46,8 @@ python -m evals.from_live                   # flagged live turns -> evals/datase
 `LLM_PROVIDER` (env / `.env`, default from `config.yaml` `model.provider`) picks the model
 for the agent and the judge:
 - `lmstudio` (default): local model via LM Studio's OpenAI-compatible server
-  (`LMSTUDIO_BASE_URL`, default `http://localhost:1234/v1`; `LMSTUDIO_MODEL` = model id or
-  `auto`; optional `LMSTUDIO_JUDGE_MODEL`). Uses `langchain_openai.ChatOpenAI`.
+  (`LMSTUDIO_BASE_URL`, default `http://localhost:1235/v1`; `LMSTUDIO_MODEL` = model id (default
+  `qwen3.5-4b-mlx`) or `auto`; optional `LMSTUDIO_JUDGE_MODEL`). Uses `langchain_openai.ChatOpenAI`.
 - `anthropic`: hosted Claude (`ANTHROPIC_API_KEY`; `ANTHROPIC_MODEL` and
   `ANTHROPIC_JUDGE_MODEL` default to `claude-opus-5-5`).
 - `offline`: no LLM (rules router + `respond_offline.py` templates). Tests and the CI

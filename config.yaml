@@ -10,14 +10,15 @@ model:
   max_tokens: 2048
 
   lmstudio:
-    # The model id LM Studio shows (Developer tab > API identifier), or "auto" for
-    # whichever chat model is loaded.
-    agent: auto
+    # The model id LM Studio shows (Developer tab > API identifier, or the "id" values
+    # from GET <base_url>/models), or "auto" for whichever chat model is loaded.
+    # Default: Qwen3.5 4B (MLX build). Override with LMSTUDIO_MODEL in .env.
+    agent: qwen3.5-4b-mlx
     # judge: <model id>   # defaults to the agent model. Ideally the most capable model
     #                     # you can run: a bigger model grades more reliably.
     # LM Studio's OpenAI-compatible server (Developer tab > Start Server).
     # Override with LMSTUDIO_BASE_URL, e.g. when LM Studio runs on another computer.
-    base_url: http://localhost:1234/v1
+    base_url: http://localhost:1235/v1
     timeout: 180          # seconds per reply; local models on a laptop can be slow
 
   anthropic:

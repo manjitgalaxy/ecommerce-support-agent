@@ -137,6 +137,23 @@ def test_switch_lmstudio(fresh_settings):
     assert s.judge_model == "lmstudio:qwen2.5-7b-instruct"   # judge defaults to agent model
 
 
+def test_lmstudio_defaults_come_from_config(fresh_settings):
+    fresh_settings.setenv("LLM_PROVIDER", "lmstudio")
+    fresh_settings.delenv("LMSTUDIO_BASE_URL", raising=False)
+    s = config.get_settings()
+    assert s.agent_model == "lmstudio:qwen3.5-4b-mlx"
+    assert s.lmstudio_base_url == "http://localhost:1235/v1"
+
+
+def test_lmstudio_defaults_are_overridable_from_env(fresh_settings):
+    fresh_settings.setenv("LLM_PROVIDER", "lmstudio")
+    fresh_settings.setenv("LMSTUDIO_MODEL", "auto")
+    fresh_settings.setenv("LMSTUDIO_BASE_URL", "http://192.168.1.20:1234/v1/")
+    s = config.get_settings()
+    assert s.agent_model == "lmstudio:auto"
+    assert s.lmstudio_base_url == "http://192.168.1.20:1234/v1"
+
+
 def test_switch_anthropic(fresh_settings):
     fresh_settings.setenv("LLM_PROVIDER", "anthropic")
     s = config.get_settings()

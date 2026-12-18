@@ -79,8 +79,8 @@ Switch by editing `.env`:
 ```bash
 # .env: local model
 LLM_PROVIDER=lmstudio
-LMSTUDIO_BASE_URL=http://localhost:1234/v1
-LMSTUDIO_MODEL=auto                 # or the exact model id from LM Studio
+LMSTUDIO_BASE_URL=http://localhost:1235/v1
+LMSTUDIO_MODEL=qwen3.5-4b-mlx       # exact model id from LM Studio, or "auto"
 
 # .env: hosted Claude
 LLM_PROVIDER=anthropic
@@ -109,11 +109,20 @@ and whether they're reachable. Default values live in `config.yaml` under `model
      rules) and make poor judges.
 3. **Load it** and set the context length to at least **8192** tokens in the load
    settings (the prompt carries policy text and conversation history).
-4. **Start the server:** Developer tab > Start Server (or run `lms server start`). It
-   listens on `http://localhost:1234/v1`.
-5. Copy the model's **API identifier** from the Developer tab into `LMSTUDIO_MODEL`, or
-   leave `auto` to use whichever chat model is loaded.
-6. Check: `python -m support_agent.llm` should print `OK`.
+4. **Start the server:** Developer tab > Start Server (or run `lms server start --port 1235`).
+   This project expects `http://localhost:1235/v1`. If your server shows another port
+   (LM Studio's own default is 1234), set `LMSTUDIO_BASE_URL` in `.env` to match.
+5. **Set the model id.** The default is `qwen3.5-4b-mlx`. The id must match LM Studio's
+   exactly. Check it in the Developer tab (API identifier) or with
+   `curl http://localhost:1235/v1/models` (use one of the `"id"` values), then put it in
+   `LMSTUDIO_MODEL` in `.env`. `auto` uses whichever chat model is loaded.
+6. Check: `python -m support_agent.llm` should print `OK`. If the id is wrong, it lists
+   the ids LM Studio has.
+
+> **About the default 4B model:** it's quick and fits in little memory, but it's below
+> the 7-8B size recommended above. Expect the JSON intent router to fall back to keyword
+> rules more often, and weaker grading when it's also the judge. For more reliable
+> evals, use a 7B+ model for the judge (`LMSTUDIO_JUDGE_MODEL`) or Claude.
 
 Does the model need tool calling? Not for this agent: the graph nodes call the tools in
 code, and the model only classifies the request (as JSON) and writes the answer from the

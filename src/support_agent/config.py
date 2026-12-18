@@ -40,7 +40,7 @@ class Settings:
     chunk_overlap: int
     top_k: int
     langsmith_project: str
-    lmstudio_base_url: str = "http://localhost:1234/v1"
+    lmstudio_base_url: str = "http://localhost:1235/v1"
     lmstudio_timeout: float = 180.0
     lmstudio_embedding_model: str = "text-embedding-nomic-embed-text-v1.5"
     # Online evals (chat page): where live conversations, scores and feedback are kept
@@ -106,7 +106,7 @@ def get_settings() -> Settings:
             "LANGSMITH_PROJECT", cfg.get("langsmith", {}).get("project", "ecommerce-support-agent")
         ),
         lmstudio_base_url=os.getenv(
-            "LMSTUDIO_BASE_URL", lmstudio.get("base_url", "http://localhost:1234/v1")
+            "LMSTUDIO_BASE_URL", lmstudio.get("base_url", "http://localhost:1235/v1")
         ).rstrip("/"),
         lmstudio_timeout=float(lmstudio.get("timeout", 180)),
         lmstudio_embedding_model=os.getenv(

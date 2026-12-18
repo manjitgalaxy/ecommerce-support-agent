@@ -209,8 +209,9 @@ LLM_PROVIDER=lmstudio        # local model in LM Studio (default)
 LLM_PROVIDER=anthropic       # hosted Claude: also set ANTHROPIC_API_KEY=sk-ant-...
 LLM_PROVIDER=offline         # no LLM (harness checks only)
 ```
-For LM Studio: load a 7B+ instruct model, start the server (Developer tab > Start
-Server), and keep `LMSTUDIO_BASE_URL=http://localhost:1234/v1`. Full setup and model
+For LM Studio: load your model (default id `qwen3.5-4b-mlx`; a 7B+ instruct model is
+more reliable), start the server (Developer tab > Start
+Server), and keep `LMSTUDIO_BASE_URL=http://localhost:1235/v1`. Full setup and model
 sizes are in the [README](../README.md#set-up-lm-studio-local-model).
 Optional: `LANGSMITH_API_KEY=...` to log experiments. `.env` is git-ignored, so your keys
 never get committed.
@@ -313,7 +314,7 @@ Manual run (Actions tab → Run workflow) → choose a sample size
 ```
 
 **Why not LM Studio in CI?** GitHub's runners are machines in GitHub's cloud; they can't
-reach `localhost:1234` on your computer. So with a local model, run the LLM evals on your
+reach `localhost:1235` on your computer. So with a local model, run the LLM evals on your
 machine before you open the PR (and paste the `summary.md` table into the PR description).
 If you want CI to run them, use a hosted model there:
 
