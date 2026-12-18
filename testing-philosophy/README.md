@@ -1,6 +1,12 @@
 # testing-philosophy
 
-Three guides:
+**Prefer pictures?** Open [visual-guide.html](visual-guide.html) in your browser
+(double-click it in Finder or File Explorer). It explains the whole project with flowcharts:
+one chat turn, the router, tools, policy search, guardrails, memory, the model switch, what
+happens when evals run, the release gate, online evals, the feedback-to-dataset loop, the
+pytest layers and CI. The diagrams load a drawing library from the internet, so stay online.
+
+Three written guides:
 
 | Guide | Read it when you want to... |
 |---|---|

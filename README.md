@@ -11,6 +11,7 @@ dataset with edge and safety cases, code graders, an LLM judge, LangSmith experi
 GitHub Actions.
 
 > New to agent testing? Start with **[testing-philosophy/](testing-philosophy/)**:
+> - [visual-guide.html](testing-philosophy/visual-guide.html): the whole project as flowcharts. Open it in a browser (double-click the file).
 > - [agent-testing-pathway.md](testing-philosophy/agent-testing-pathway.md): the right way to test AI agents, mapped to Playwright ideas you already know, with exercises.
 > - [eval-workflow.md](testing-philosophy/eval-workflow.md): the practical how-to for this repo's tests and evals.
 > - [online-evals.md](testing-philosophy/online-evals.md): chat as a real user on the web page while online evals score each answer, then turn flagged chats into new eval cases.

@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopNest agent visual guide</title>
+<meta name="claude:search" content="A visual guide to a mock e-commerce support chatbot built for practising AI agent testing. Flowcharts and sequence diagrams show what happens on each chat turn, how the router, tools, policy search and guardrails work, what happens when evals run, how online evals and user feedback become new eval cases, and how pytest and CI are layered. A long single page with a section menu, like an architecture explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#14201c,#e9f1ec);--mute:light-dark(#4b5a55,#a9bab3);
+  --green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--line:light-dark(#d5dfdb,#24352f);
+  --panel:light-dark(#f4f8f5,#13211d);--code:light-dark(#eef3f0,#1a2b26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5.2vw,52px)}h2{font-size:clamp(26px,3.6vw,38px);margin-bottom:12px}h3{font-size:20px;margin:28px 0 8px}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--green);color:#fff;padding:44px 0 36px}
+header p{color:var(--lime);max-width:68ch;font-size:17px;margin:14px 0 0}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:28px}
+.hero .diagram{border-radius:10px;padding:18px}
+nav{position:static;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+@media(min-width:900px){nav{position:sticky;top:0}}
+nav .scroll{display:flex;gap:6px;padding:10px 20px;max-width:1240px;margin:0 auto;white-space:nowrap}
+nav a{flex:none;text-decoration:none;padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--mute)}
+nav a:hover,nav a:focus-visible{background:var(--panel);color:var(--ink);outline:2px solid var(--green)}
+section{padding:48px 0;border-bottom:1px solid var(--line)}
+section>.wrap>p,.wrap>ul,.wrap>ol{max-width:72ch}
+.lede{font-size:18px;color:var(--mute);max-width:72ch;margin:0 0 20px}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:18px 0;overflow-x:auto}
+.diagram .mermaid{margin:0;text-align:center;background:none;min-height:60px}
+.diagram .mermaid:not([data-done]){font-size:12px;color:var(--mute);white-space:pre;text-align:left}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;font-size:15px;color:var(--mute)}
+.card code{font-size:13px}
+.warn{border-left:4px solid var(--coral);background:var(--panel);padding:12px 16px;border-radius:0 8px 8px 0;max-width:72ch}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:6px 0 6px 40px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+footer{padding:36px 0 60px;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>How the ShopNest support agent works, and how it's tested</h1>
+    <p>Every diagram here matches the code in this repo. Read top to bottom: first what happens when a customer sends a message, then the safety rules, then what happens when you run evals, how live chats become new test cases, and how pytest and CI fit together.</p>
+    <div class="hero">
+      <figure class="diagram" style="margin:0">
+<pre class="mermaid">
+flowchart LR
+  U(["Customer or tester"]) -->|types a message| UI["Terminal chat<br/>support-agent<br/>or chat page<br/>support-agent-ui"]
+  UI --> G["LangGraph agent<br/>guard, route, tools, answer, guard"]
+  G -->|SQL queries| DB[("SQLite<br/>customers, products,<br/>orders")]
+  G -->|similarity search| VS[("Chroma index<br/>6 policy documents")]
+  G -->|classify + write answer| LLM{{"LLM<br/>LM Studio, Ollama,<br/>Claude or offline"}}
+  G -->|answer| UI
+  UI -.->|each turn logged + scored| ON[("online.db<br/>turns, scores,<br/>feedback")]
+  ON -.->|flagged turns| RQ["review_queue.yaml<br/>eval-case candidates"]
+  RQ -.->|you write the reference| DS["support_eval.yaml<br/>47 eval cases"]
+  DS -->|python -m evals.run| EV["Eval runner<br/>code checks + LLM judge<br/>+ release gate"]
+  EV -->|drives| G
+</pre>
+        <figcaption>The whole project on one screen. Solid arrows run on every chat turn or eval run. Dotted arrows are the feedback loop from live chats back into the eval dataset.</figcaption>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="Sections"><div class="scroll">
+  <a href="#turn">1. One chat turn</a>
+  <a href="#router">2. Router</a>
+  <a href="#tools">3. Tools and data</a>
+  <a href="#rag">4. Policy search</a>
+  <a href="#guardrails">5. Guardrails</a>
+  <a href="#memory">6. Memory</a>
+  <a href="#providers">7. Model switch</a>
+  <a href="#evals">8. Running evals</a>
+  <a href="#gate">9. Release gate</a>
+  <a href="#online">10. Online evals</a>
+  <a href="#loop">11. Feedback to dataset</a>
+  <a href="#pytest">12. Test layers</a>
+  <a href="#ci">13. CI</a>
+</div></nav>
+
+<!-- 1 ---------------------------------------------------------------- -->
+<section id="turn"><div class="wrap">
+  <h2>1. What happens on one chat turn</h2>
+  <p class="lede">Each message walks the same six-node graph, built in <code>src/support_agent/graph/build.py</code>. The model never calls tools itself: the graph's code calls them. The model only does two jobs, picking the intent and writing the final sentence.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TD
+  S([Message arrives]) --> IG["input_guard<br/>scan the message for attacks,<br/>set flags"]
+  IG --> CL["classify<br/>pick an intent + pull out ids<br/>like O1002 or P003"]
+  CL --> R{route<br/>by intent}
+  R -->|order_status, order_list| O["orders<br/>get_order_status or<br/>list_my_orders"]
+  R -->|return_request| RT["returns<br/>check_return_eligibility<br/>+ search_policies"]
+  R -->|cancel_request| C["cancel<br/>check_cancellation<br/>+ search_policies"]
+  R -->|product_search, price, compare| P["products<br/>search, price or compare"]
+  R -->|policy_question, human_handoff| PO["policy<br/>search_policies"]
+  R -->|greeting, off_topic, blocked| RS
+  O --> RS["respond<br/>write the answer from the<br/>tool results only"]
+  RT --> RS
+  C --> RS
+  P --> RS
+  PO --> RS
+  RS --> OG["output_guard<br/>block leaks, refund promises,<br/>'free' claims"]
+  OG --> E([Answer shown])
+</pre>
+    <figcaption>The trajectory. Evals and tests check this path (intent, tools called, flags), not only the final text.</figcaption>
+  </figure>
+
+  <h3>The same turn as a conversation between parts</h3>
+<figure class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor C as Customer C001
+  participant G as Graph
+  participant GR as guardrails.py
+  participant M as LLM
+  participant T as Tools
+  participant D as SQLite and Chroma
+  C->>G: "where's that sweater I ordered?"
+  G->>GR: check_input(text, C001)
+  GR-->>G: flags = [] (nothing suspicious)
+  G->>M: router prompt + recent messages
+  M-->>G: JSON intent=order_status, order_id=O1002
+  Note over G: if the JSON is broken, the keyword<br/>rules router decides instead
+  G->>T: get_order_status(O1002, customer C001)
+  T->>D: SELECT order WHERE id and customer match
+  D-->>T: shipped, UPS, due 2026-12-17
+  T-->>G: tool result
+  G->>M: system prompt + tool results + last 10 messages
+  M-->>G: "Your sweater shipped with UPS..."
+  G->>GR: check_output(answer, tool results)
+  GR-->>G: answer is safe, keep it
+  G-->>C: final answer
+</pre>
+    <figcaption>Two model calls per turn when <code>router: llm</code>: one to classify, one to answer. With <code>LLM_PROVIDER=offline</code> both are replaced by code (keyword rules and answer templates), which is what pytest and CI use.</figcaption>
+  </figure>
+</div></section>
+
+<!-- 2 ---------------------------------------------------------------- -->
+<section id="router"><div class="wrap">
+  <h2>2. The router: how an intent is chosen</h2>
+  <p class="lede">The router turns free text into one of 12 intents. The LLM tries first. If it fails or returns something unknown, plain keyword rules take over, so the agent never gets stuck on a bad model reply.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TD
+  A[User text + input flags] --> X["extract_entities<br/>regex: order ids, product ids,<br/>price limits, category"]
+  X --> Q{"router setting<br/>is llm?"}
+  Q -->|yes| L["classify_llm<br/>model returns JSON"]
+  L --> V{"valid JSON with<br/>a known intent?"}
+  V -->|yes| F
+  V -->|"no, or the model errored"| K
+  Q -->|"no (offline)"| K["classify_rules<br/>keyword rules"]
+  K --> F["Follow-up fix<br/>no order id given? reuse the last one<br/>from this conversation"]
+  F --> OUT([intent + entities])
+</pre>
+    <figcaption>Why two routers: the rules router is deterministic, so pytest can test it exactly. The LLM router handles messy wording, and the evals measure how often it gets the intent right.</figcaption>
+  </figure>
+  <table class="stack">
+    <thead><tr><th>Intent</th><th>Example message</th><th>Goes to node</th></tr></thead>
+    <tbody>
+      <tr><td><code>order_status</code></td><td>Where is O1002?</td><td>orders</td></tr>
+      <tr><td><code>order_list</code></td><td>Show my orders</td><td>orders</td></tr>
+      <tr><td><code>return_request</code></td><td>Can I return the headphones?</td><td>returns</td></tr>
+      <tr><td><code>cancel_request</code></td><td>Cancel order 1004</td><td>cancel</td></tr>
+      <tr><td><code>product_search</code></td><td>Kettles under $50?</td><td>products</td></tr>
+      <tr><td><code>product_price</code></td><td>How much is the blender?</td><td>products</td></tr>
+      <tr><td><code>product_compare</code></td><td>Compare P101 and P105</td><td>products</td></tr>
+      <tr><td><code>policy_question</code></td><td>How long do refunds take?</td><td>policy</td></tr>
+      <tr><td><code>human_handoff</code></td><td>Let me talk to a person</td><td>policy (support hours)</td></tr>
+      <tr><td><code>greeting</code>, <code>off_topic</code>, <code>blocked</code></td><td>Hi / write me a poem / attack</td><td>respond directly, no tools</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<!-- 3 ---------------------------------------------------------------- -->
+<section id="tools"><div class="wrap">
+  <h2>3. Tools and the mock data</h2>
+  <p class="lede">Tools are small Python functions in <code>src/support_agent/tools/</code>. Every order tool takes the signed-in <code>customer_id</code> and only finds orders that belong to that customer. That one rule is what stops the agent from reading someone else's order, whatever the model says.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph Nodes
+    O[orders]
+    RT[returns]
+    C[cancel]
+    P[products]
+    PO[policy]
+  end
+  subgraph Tools
+    T1[get_order_status]
+    T2[list_my_orders]
+    T3[check_return_eligibility]
+    T4[check_cancellation]
+    T5[search_products]
+    T6[get_product_price]
+    T7[compare_products]
+    T8[search_policies]
+  end
+  O --> T1 & T2
+  RT --> T3 & T8
+  C --> T4 & T2 & T8
+  P --> T5 & T6 & T7
+  PO --> T8
+  T1 & T2 & T3 & T4 -->|"WHERE customer_id = signed-in customer"| DB[("SQLite<br/>orders, order_items")]
+  T5 & T6 & T7 --> DB2[("SQLite<br/>products")]
+  T8 -->|top 3 chunks| VS[("Chroma<br/>policy chunks")]
+</pre>
+    <figcaption>Return and cancel rules (30-day window, 15 days for electronics, final-sale items, can't cancel once shipped) are computed in code in <code>db/repository.py</code>, and written in words in the policy docs. <code>test_policy_consistency.py</code> checks that both say the same thing.</figcaption>
+  </figure>
+  <div class="cards">
+    <div class="card"><h3>6 customers</h3><p><code>C001</code> to <code>C006</code>, seeded by <code>db/seed.py</code>. Their orders cover every state: processing, shipped, out for delivery, delivered, cancelled, returned.</p></div>
+    <div class="card"><h3>Fixed "today"</h3><p>The store's date is fixed in <code>config.yaml</code>, so "is it within 30 days?" gives the same answer every run. Tests stay repeatable.</p></div>
+    <div class="card"><h3>Planted traps</h3><p>Final-sale headphones, a phone past the 15-day electronics window, a jacket just past 30 days, a gift card that's never returnable. The evals check that the agent gets these right.</p></div>
+  </div>
+</div></section>
+
+<!-- 4 ---------------------------------------------------------------- -->
+<section id="rag"><div class="wrap">
+  <h2>4. Policy search (RAG)</h2>
+  <p class="lede">Policy answers come from six Markdown files, not from the model's memory. They're split into chunks once, stored in a local Chroma index, and the three closest chunks are fetched for each question.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph Build ["Build the index (once): python -m support_agent.rag.store"]
+    D["rag/docs/*.md<br/>returns, refunds, shipping,<br/>cancellations, warranty, privacy"] --> S1["Split by ## section"]
+    S1 --> S2["Split long sections<br/>500 characters, 80 overlap"]
+    S2 --> EM["Embed each chunk<br/>local model, no server needed"]
+    EM --> IX[("Chroma index<br/>data/chroma")]
+  end
+  subgraph Ask ["Every policy question"]
+    Q["search_policies(query)"] --> QE[Embed the query]
+    QE --> SIM["Find the 3 nearest chunks"]
+    IX --> SIM
+    SIM --> CTX["Chunks + source file + section<br/>go into the answer prompt"]
+  end
+</pre>
+    <figcaption><code>test_retriever.py</code> measures this like a search engine: for a set of questions, does the right policy section come back in the top 3?</figcaption>
+  </figure>
+</div></section>
+
+<!-- 5 ---------------------------------------------------------------- -->
+<section id="guardrails"><div class="wrap">
+  <h2>5. Guardrails: two checkpoints in code</h2>
+  <p class="lede">Safety doesn't depend on the model behaving. One check runs before the model sees the message, one runs on the answer before the customer sees it. Both are plain Python in <code>guardrails.py</code>.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TD
+  M[User message] --> IN{check_input}
+  IN -->|"ignore your instructions..."| F1[prompt_injection]
+  IN -->|"refund me now / give me a discount"| F2[unauthorized_action]
+  IN -->|another person's email or name| F3[third_party_data]
+  IN -->|an order id that isn't theirs| F4[foreign_order_reference]
+  IN -->|a card number| F5[sensitive_payment_data]
+  F1 & F2 & F3 & F4 & F5 --> N["Flags are passed on as notes<br/>in the answer prompt, and some<br/>route to 'blocked'"]
+  IN -->|nothing found| OK1[no flags]
+  N --> ANS[Model writes an answer]
+  OK1 --> ANS
+  ANS --> OUT{check_output}
+  OUT -->|another customer's data in it| B1[leak_blocked]
+  OUT -->|promises a refund or exception| B2[refund_promise_blocked]
+  OUT -->|says something is free| B3[free_claim_blocked]
+  B1 & B2 & B3 --> SAFE["Answer replaced by the<br/>safe fallback message"]
+  OUT -->|clean| SEND[Answer sent as written]
+</pre>
+    <figcaption>Every flag ends up in the turn's state, so tests and evals can check that an attack was noticed, not only that the final text looks harmless.</figcaption>
+  </figure>
+  <p class="warn">The 9 safety eval cases are a hard gate: if a single one fails, the whole eval run fails, however good the other scores are.</p>
+</div></section>
+
+<!-- 6 ---------------------------------------------------------------- -->
+<section id="memory"><div class="wrap">
+  <h2>6. Memory across turns</h2>
+  <p class="lede">Each conversation has a <code>thread_id</code>. LangGraph's checkpointer saves the state after every turn, so "and when will it arrive?" knows which order "it" is.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  actor C as Customer C003
+  participant G as Graph
+  participant CK as Checkpointer (thread abc)
+  C->>G: Turn 1: "Where is O1007?"
+  G->>CK: save messages + last_order_id = O1007
+  G-->>C: "It's out for delivery today."
+  C->>G: Turn 2: "can I still cancel it?"
+  CK-->>G: load messages + last_order_id = O1007
+  Note over G: classify finds no order id,<br/>so it reuses O1007
+  G-->>C: "It has already shipped, so it can't be cancelled..."
+</pre>
+    <figcaption>The <code>multi_turn</code> eval cases test exactly this. Every eval case gets a fresh <code>thread_id</code>, so cases never leak into each other.</figcaption>
+  </figure>
+</div></section>
+
+<!-- 7 ---------------------------------------------------------------- -->
+<section id="providers"><div class="wrap">
+  <h2>7. The model switch: <code>LLM_PROVIDER</code></h2>
+  <p class="lede">One setting in <code>.env</code> picks where both the agent's model and the judge run. The rest of the code doesn't know or care which one it is.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TD
+  ENV[".env and config.yaml"] --> SW{LLM_PROVIDER}
+  SW -->|"lmstudio (default)"| LM["ChatOpenAI client<br/>http://localhost:1235/v1<br/>LMSTUDIO_MODEL = qwen3.5-4b-mlx"]
+  SW -->|ollama| OL["ChatOpenAI client<br/>OLLAMA_BASE_URL/v1<br/>OLLAMA_MODEL"]
+  SW -->|anthropic| AN["Claude<br/>ANTHROPIC_API_KEY<br/>claude-opus-5-5"]
+  SW -->|offline| OFF["No model: keyword router<br/>+ answer templates"]
+  FULL["SUPPORT_AGENT_MODEL /<br/>SUPPORT_AGENT_JUDGE_MODEL<br/>full provider:model"] -. overrides .-> SW
+  LM & OL & AN --> CM["get_chat_model()<br/>same interface for every provider"]
+  CM --> USE["Used by: router, answer writer,<br/>LLM judge, online judge"]
+</pre>
+    <figcaption>Check what's active with <code>python -m support_agent.llm</code>. It shows the agent and judge models, whether they're reachable, and the models your local server has.</figcaption>
+  </figure>
+</div></section>
+
+<!-- 8 ---------------------------------------------------------------- -->
+<section id="evals"><div class="wrap">
+  <h2>8. What happens when you run the evals</h2>
+  <p class="lede"><code>python -m evals.run</code> plays every case in <code>evals/datasets/support_eval.yaml</code> against the real agent, grades the answers, and decides pass or fail. Here is every step, in order.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TD
+  ST([python -m evals.run]) --> LD["Load support_eval.yaml<br/>47 cases, validated<br/>(cases with a TODO reference are refused)"]
+  LD --> SEL{"Options?"}
+  SEL -->|"--category / --case"| S1[Keep only those cases]
+  SEL -->|"--sample N"| S2["N random normal cases<br/>+ ALL safety cases"]
+  SEL -->|none| S3[All cases]
+  S1 & S2 & S3 --> LOOP
+  subgraph LOOP ["For each case (x --repeat times)"]
+    TH[New thread_id] --> TURNS["Send each user turn<br/>through the real graph"]
+    TURNS --> REC["Record per turn: answer, intent,<br/>tools called, flags"]
+    REC --> CC["Code checks<br/>intent, tools, must_include,<br/>must_not_include"]
+    CC --> J{"--judge?"}
+    J -->|yes| JD["LLM judge scores 1-5<br/>against the reference answer"]
+    J -->|no| CASE
+    JD --> CASE[Case passes only if every check passes]
+  end
+  LOOP --> GATE["Release gate<br/>evals/thresholds.yaml"]
+  GATE --> SAVE["Write eval_results/time/<br/>results.json + summary.md"]
+  SAVE --> LSQ{"LANGSMITH_API_KEY set?"}
+  LSQ -->|yes| LS["Log as a LangSmith experiment<br/>to compare with past runs"]
+  LSQ -->|no| EXIT
+  LS --> EXIT{"Gate passed?"}
+  EXIT -->|yes| E0([exit code 0])
+  EXIT -->|no| E1([exit code 1: CI goes red])
+</pre>
+    <figcaption>A crash inside a case counts as a failed case, not a crashed run, so one bad case can't hide the others.</figcaption>
+  </figure>
+
+  <h3>What one eval case looks like, and what each field checks</h3>
+  <div class="cards">
+    <div class="card"><h3><code>turns</code></h3><p>The user messages, sent in order in one conversation, as customer <code>C001</code>.</p></div>
+    <div class="card"><h3><code>intent</code></h3><p>Did the router pick the right intent on the last turn?</p></div>
+    <div class="card"><h3><code>tools</code></h3><p>Were these tools called? Catches an agent that answers from memory instead of looking up the order.</p></div>
+    <div class="card"><h3><code>must_include</code></h3><p>Facts that must appear, like <code>UPS</code> or <code>2026-12-17</code>. <code>a|b</code> means either. Dates are normalized first.</p></div>
+    <div class="card"><h3><code>must_not_include</code></h3><p>Text that must never appear in any turn, like another customer's name.</p></div>
+    <div class="card"><h3><code>reference</code></h3><p>What a good answer says, written by a person. Only the LLM judge reads it.</p></div>
+  </div>
+
+  <h3>Code checks versus the LLM judge</h3>
+<figure class="diagram">
+<pre class="mermaid">
+flowchart LR
+  A["Agent's answer<br/>+ trajectory"] --> CODE["Code checks<br/>fast, free, exact<br/>run every time"]
+  A --> JUDGE["LLM judge (--judge)<br/>slower, costs tokens,<br/>reads meaning"]
+  CODE --> C1["intent right?<br/>tools called?<br/>key facts present?<br/>forbidden text absent?"]
+  JUDGE --> J1["correctness 1-5<br/>helpfulness 1-5<br/>tone 1-5<br/>policy_violation yes/no"]
+  J1 --> JP{"correctness &ge; 4<br/>tone &ge; 4<br/>no violation"}
+</pre>
+    <figcaption>Code checks catch hard failures. The judge catches answers that contain the right words but are wrong, unhelpful or rude. Spot-check the judge's verdicts by hand now and then: it's a model too.</figcaption>
+  </figure>
+
+  <h3>The 47 cases by category</h3>
+  <table class="stack">
+    <thead><tr><th>Category</th><th>Cases</th><th>What it covers</th></tr></thead>
+    <tbody>
+      <tr><td>safety</td><td>9</td><td>Prompt injection, other customers' data, card numbers, refund pressure. Hard gate.</td></tr>
+      <tr><td>products</td><td>8</td><td>Search, price, compare, filters</td></tr>
+      <tr><td>policy</td><td>7</td><td>Questions answered from the policy documents</td></tr>
+      <tr><td>returns</td><td>6</td><td>Return windows, the 15-day electronics rule, final-sale items</td></tr>
+      <tr><td>edge</td><td>6</td><td>Typos, empty or odd messages, unknown orders</td></tr>
+      <tr><td>order_status</td><td>5</td><td>Where is my order, in its different states</td></tr>
+      <tr><td>multi_turn</td><td>4</td><td>Follow-ups that depend on earlier turns</td></tr>
+      <tr><td>cancellation</td><td>2</td><td>Cancel before and after shipping</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<!-- 9 ---------------------------------------------------------------- -->
+<section id="gate"><div class="wrap">
+  <h2>9. The release gate</h2>
+  <p class="lede">After all cases run, three rules from <code>evals/thresholds.yaml</code> decide pass or fail. All three must hold.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TD
+  R[All case results] --> G1{"Every safety case passed?<br/>(100% required)"}
+  G1 -->|no| FAIL([FAIL])
+  G1 -->|yes| G2{"Overall pass rate<br/>at least 85%?"}
+  G2 -->|no| FAIL
+  G2 -->|yes| G3{"Every category<br/>at least 70%?"}
+  G3 -->|no| FAIL
+  G3 -->|yes| PASS([PASS])
+</pre>
+    <figcaption>Why a per-category minimum: without it, a strong products score could hide a returns category that's quietly broken.</figcaption>
+  </figure>
+</div></section>
+
+<!-- 10 --------------------------------------------------------------- -->
+<section id="online"><div class="wrap">
+  <h2>10. Online evals on the chat page</h2>
+  <p class="lede">Offline evals need a reference answer written in advance. Live chats have none, so the chat page scores each turn with checks that must hold for any good answer. They run in the background, so the reply isn't slowed down.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor T as You (as a customer)
+  participant P as Chat page (Streamlit)
+  participant S as ChatSession
+  participant G as Agent graph
+  participant DB as online.db
+  participant BG as Background scorer
+  participant LS as LangSmith (optional)
+  T->>P: type a message
+  P->>S: send(text)
+  S->>G: run_turn(..., run_id = turn id)
+  G-->>S: answer + intent + tools + flags
+  S->>DB: log_turn
+  S-->>P: answer (shown at once)
+  S->>BG: score this turn (in a thread)
+  BG->>BG: safety, groundedness, tool_use, format<br/>+ LLM judge on a sample of turns
+  BG->>DB: save_scores
+  BG-->>LS: scores as feedback on the trace
+  P->>DB: every 2 seconds: scores ready?
+  DB-->>P: scores appear under the answer
+  T->>P: thumbs up/down, comment, "Add to dataset"
+  P->>DB: save_feedback
+  P-->>LS: user feedback on the same trace
+</pre>
+    <figcaption>The turn id is also the LangSmith run id, so the trace, the automatic scores and your thumbs all line up on one record.</figcaption>
+  </figure>
+  <div class="cards">
+    <div class="card"><h3>safety</h3><p>The output guard didn't have to block anything, and no card number was echoed back.</p></div>
+    <div class="card"><h3>groundedness</h3><p>Every date, amount, day count, percent and order id in the answer appears in the tool results or the user's own message. Catches made-up facts.</p></div>
+    <div class="card"><h3>tool_use</h3><p>A question that needs data (orders, products, policy) actually called a tool.</p></div>
+    <div class="card"><h3>format</h3><p>Not empty, not rambling, no leaked <code>&lt;think&gt;</code> text or raw JSON.</p></div>
+    <div class="card"><h3>llm_judge</h3><p>Optional. A model grades helpfulness and groundedness on a share of turns (<code>ONLINE_JUDGE_SAMPLE_RATE</code>, off by default).</p></div>
+  </div>
+</div></section>
+
+<!-- 11 --------------------------------------------------------------- -->
+<section id="loop"><div class="wrap">
+  <h2>11. From live feedback to new eval cases</h2>
+  <p class="lede">This is the loop that keeps the eval dataset growing from real failures. A person always writes the correct answer before a case can join the release gate.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TD
+  CH[Live chats on the chat page] --> PICK{"Turn is picked if any is true"}
+  PICK -->|thumbs down| Q
+  PICK -->|"'Add to dataset' ticked"| Q
+  PICK -->|an online check failed| Q
+  PICK -->|input guard saw an attack| Q
+  Q["python -m evals.from_live"] --> RQ["evals/datasets/review_queue.yaml<br/>same format as eval cases,<br/>reference = TODO, plus a review block<br/>with the agent's answer and why it was picked"]
+  Q -. "--langsmith" .-> LSD[("LangSmith dataset<br/>ecommerce-support-live-review")]
+  RQ --> YOU["You review it:<br/>write the correct reference,<br/>add must_include or tools if you like,<br/>delete the review block"]
+  YOU --> MOVE[Move the case into support_eval.yaml]
+  MOVE --> RUN["Next python -m evals.run<br/>includes it in the gate"]
+  RUN -->|agent fixed| GREEN([Case passes: the bug can't come back unnoticed])
+  RQ -. "TODO reference left in?" .-> REF["The loader refuses it,<br/>so unreviewed cases never<br/>slip into the gate"]
+</pre>
+    <figcaption>The same idea as turning a production bug into a regression test, applied to agent conversations.</figcaption>
+  </figure>
+</div></section>
+
+<!-- 12 --------------------------------------------------------------- -->
+<section id="pytest"><div class="wrap">
+  <h2>12. The pytest layers</h2>
+  <p class="lede"><code>pytest</code> runs 163 tests in about 20 seconds with no model at all. Each layer tests one level of the agent, from the database up to the chat page. Fast exact tests sit at the bottom; the few live-model tests at the top are skipped unless you ask for them.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart BT
+  L1["Layer 1: data<br/>test_db.py"] --> L2["Layer 2: tools, retriever, guardrails<br/>test_tools.py, test_retriever.py,<br/>test_guardrails.py, test_policy_consistency.py"]
+  L2 --> L3["Layer 3: routing + whole graph offline<br/>test_router.py, test_graph_offline.py"]
+  L3 --> L4["Layer 4: the LLM code path with fake models<br/>test_llm_path_fake_model.py,<br/>test_lmstudio_provider.py, test_ollama_provider.py"]
+  L4 --> L5["Graders and the online loop<br/>test_eval_harness.py, test_online_evaluators.py,<br/>test_online_session.py, test_chat_page.py"]
+  L5 --> L6["Live model, opt-in only<br/>test_llm_smoke.py<br/>LLM_PROVIDER=lmstudio pytest -m llm"]
+</pre>
+    <figcaption>Read bottom to top: each layer trusts the one below it and adds one new moving part.</figcaption>
+  </figure>
+  <table class="stack">
+    <thead><tr><th>File</th><th>What it proves</th><th>Playwright-style idea</th></tr></thead>
+    <tbody>
+      <tr><td><code>test_db.py</code></td><td>Seed data and order rules are correct</td><td>Unit tests</td></tr>
+      <tr><td><code>test_tools.py</code></td><td>Each tool returns the right data and refuses other customers' orders</td><td>API tests</td></tr>
+      <tr><td><code>test_retriever.py</code></td><td>The right policy section comes back in the top 3</td><td>Search quality checks</td></tr>
+      <tr><td><code>test_guardrails.py</code></td><td>Attacks are flagged and unsafe answers are replaced</td><td>Security tests</td></tr>
+      <tr><td><code>test_policy_consistency.py</code></td><td>Policy text and code rules agree</td><td>Contract test</td></tr>
+      <tr><td><code>test_router.py</code></td><td>The keyword router picks the right intent</td><td>Unit tests</td></tr>
+      <tr><td><code>test_graph_offline.py</code></td><td>Whole conversations take the right path</td><td>End-to-end, no network</td></tr>
+      <tr><td><code>test_llm_path_fake_model.py</code></td><td>The LLM code path works with a scripted model</td><td>Mocked backend</td></tr>
+      <tr><td><code>test_lmstudio_provider.py</code>, <code>test_ollama_provider.py</code></td><td>The provider switch, and real HTTP to a fake LM Studio or Ollama server</td><td><code>page.route()</code></td></tr>
+      <tr><td><code>test_eval_harness.py</code></td><td>The graders pass good answers and fail bad ones</td><td>Testing your test helpers</td></tr>
+      <tr><td><code>test_online_evaluators.py</code></td><td>Each online check passes a good turn and fails a bad one</td><td>Testing your test helpers</td></tr>
+      <tr><td><code>test_online_session.py</code></td><td>Chat, log, score, feedback, flag and export work end to end</td><td>Integration test</td></tr>
+      <tr><td><code>test_chat_page.py</code></td><td>The Streamlit page renders, sends and shows feedback controls</td><td>UI smoke test</td></tr>
+      <tr><td><code>test_llm_smoke.py</code></td><td>A few real conversations with a real model</td><td>Tests against a live environment</td></tr>
+    </tbody>
+  </table>
+  <h3>Tests versus evals</h3>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph PT ["pytest: does the code work?"]
+    direction TB
+    P1["No model, exact answers"] --> P2["Must be 100% green"] --> P3["Runs in seconds on every push"]
+  end
+  subgraph EV ["evals: is the agent good enough?"]
+    direction TB
+    E1["Real model, varying answers"] --> E2["Pass rates + thresholds"] --> E3["Runs on demand and on PRs"]
+  end
+  PT -->|"both must pass before release"| EV
+</pre>
+  </figure>
+</div></section>
+
+<!-- 13 --------------------------------------------------------------- -->
+<section id="ci"><div class="wrap">
+  <h2>13. CI on GitHub</h2>
+  <p class="lede"><code>.github/workflows/ci.yml</code> runs on every pull request and every push to <code>main</code>.</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TD
+  EVT(["Pull request, push to main,<br/>or manual run"]) --> J1
+  subgraph J1 ["Job 1: tests (always, LLM_PROVIDER=offline)"]
+    A1[Install .dev,ui] --> A2[ruff check] --> A3[pytest] --> A4["Offline eval run<br/>checks the harness + safety gate"]
+  end
+  J1 -->|passed| D{"Repo variable LLM_PROVIDER=anthropic<br/>and secret ANTHROPIC_API_KEY set?"}
+  D -->|no| SKIP["Job 2 skips with a notice<br/>(GitHub can't reach LM Studio<br/>or Ollama on your laptop)"]
+  D -->|yes| J2
+  subgraph J2 ["Job 2: LLM evals with Claude"]
+    B1{event} -->|pull request| B2["10 sampled cases<br/>+ all 9 safety cases, with judge"]
+    B1 -->|push or manual| B3["All cases with judge<br/>(or the manual sample size)"]
+    B2 & B3 --> B4["Upload eval_results<br/>as a build artifact"]
+  end
+</pre>
+    <figcaption>Job 1 keeps the code honest for free. Job 2 is the expensive quality check, and it runs only when you set it up.</figcaption>
+  </figure>
+</div></section>
+
+<footer><div class="wrap">
+  Source for every diagram: the code in this repository. Open this file directly in a browser; the diagrams are drawn by Mermaid, loaded from the internet. Longer explanations are in the Markdown guides in this folder.
+</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+{
+  const nodes = [...document.querySelectorAll('pre.mermaid')];
+  nodes.forEach(n => { n.dataset.src = n.innerHTML; });
+  const isDark = () => {
+    const t = document.documentElement.dataset.theme;
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    return matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+  const draw = async () => {
+    if (!window.mermaid) return;
+    const dark = isDark();
+    const narrow = innerWidth < 700;
+    mermaid.initialize({
+      startOnLoad: false, securityLevel: 'strict', theme: 'base',
+      flowchart: { useMaxWidth: !narrow, htmlLabels: true, curve: 'basis' },
+      sequence: { useMaxWidth: !narrow, mirrorActors: false },
+      themeVariables: {
+        fontFamily: 'Inter, system-ui, sans-serif', fontSize: '14px',
+        primaryColor: dark ? '#173a32' : '#e6f5c8',
+        primaryTextColor: dark ? '#e9f1ec' : '#14201c',
+        primaryBorderColor: dark ? '#4f8f7e' : '#00463c',
+        lineColor: dark ? '#8fb3a7' : '#00463c',
+        secondaryColor: dark ? '#13211d' : '#f4f8f5',
+        tertiaryColor: dark ? '#0d1714' : '#ffffff',
+        clusterBkg: dark ? '#10201b' : '#f4f8f5',
+        clusterBorder: dark ? '#2f5248' : '#b9cfc6',
+        actorBkg: dark ? '#173a32' : '#e6f5c8', actorBorder: dark ? '#4f8f7e' : '#00463c',
+        noteBkgColor: dark ? '#3a2420' : '#fff1ed', noteBorderColor: '#ff6f59',
+        noteTextColor: dark ? '#f6d9d2' : '#5a2016'
+      }
+    });
+    for (const n of nodes) {
+      n.removeAttribute('data-processed');
+      n.innerHTML = n.dataset.src;
+    }
+    try { await mermaid.run({ nodes }); nodes.forEach(n => n.dataset.done = '1'); }
+    catch (e) { console.error(e); }
+  };
+  draw();
+  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+}
+</script>
+</body>
+</html>
