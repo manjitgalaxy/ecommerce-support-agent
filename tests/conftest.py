@@ -5,6 +5,7 @@ suite needs no LLM and never touches your real data/ folder.
 
 To also run the few live-model tests (marked `llm`), pick a provider explicitly:
     LLM_PROVIDER=lmstudio pytest -m llm      # LM Studio running locally
+    LLM_PROVIDER=ollama pytest -m llm        # Ollama running locally
     LLM_PROVIDER=anthropic pytest -m llm     # ANTHROPIC_API_KEY set
 """
 
@@ -65,5 +66,5 @@ def llm_ready() -> tuple[bool, str]:
 
     spec = get_settings().agent_model
     if spec == "offline":
-        return False, "offline mode (set LLM_PROVIDER=lmstudio or anthropic to run)"
+        return False, "offline mode (set LLM_PROVIDER=lmstudio, ollama or anthropic to run)"
     return check_model(spec)

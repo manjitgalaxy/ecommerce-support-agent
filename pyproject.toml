@@ -26,7 +26,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ollama = ["langchain-ollama>=1.0"]
 # the chat page (support-agent-ui): feedback + online evals
 ui = ["streamlit>=1.40"]
 dev = ["pytest>=8", "ruff>=0.6"]
@@ -44,7 +43,7 @@ support_agent = ["rag/docs/*.md", "db/schema.sql"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-  "llm: needs a real model (LM Studio running, or a hosted model key); skipped otherwise",
+  "llm: needs a real model (LM Studio or Ollama running, or a hosted model key); skipped otherwise",
 ]
 
 [tool.ruff]

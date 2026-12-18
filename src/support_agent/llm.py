@@ -2,10 +2,12 @@
 
 Which LLM runs is one switch, LLM_PROVIDER (in .env) or model.provider (config.yaml):
   lmstudio  -> a local model served by LM Studio's OpenAI-compatible server
+  ollama    -> a model served by Ollama (this machine or another one on your network),
+               through Ollama's OpenAI-compatible /v1 endpoint
   anthropic -> hosted Claude (ANTHROPIC_API_KEY)
   offline   -> no LLM (rules router + templates)
-Specs look like "lmstudio:auto", "lmstudio:qwen2.5-7b-instruct", "anthropic:claude-opus-5-5".
-Any other LangChain init_chat_model spec ("openai:...", "ollama:...") also works.
+Specs look like "lmstudio:auto", "ollama:qwen2.5:7b", "anthropic:claude-opus-5-5".
+Any other LangChain init_chat_model spec ("openai:...", "google_genai:...") also works.
 
 Run `python -m support_agent.llm` to check that the configured model is reachable.
 """
@@ -63,6 +65,42 @@ def resolve_lmstudio_model(name: str, base_url: str | None = None) -> str:
     return pick[0]["id"]
 
 
+# ---------------------------------------------------------------- Ollama helpers
+def _is_embedding_model(m: dict) -> bool:
+    fam = str((m.get("details") or {}).get("family", "")).lower()
+    return "embed" in m.get("id", "").lower() or fam in ("bert", "nomic-bert")
+
+
+def ollama_models(base_url: str | None = None) -> list[dict]:
+    """Models Ollama has pulled, as dicts with 'id' and 'state' ("loaded" when it is in
+    memory right now). Empty list if the server isn't running."""
+    root = (base_url or get_settings().ollama_base_url).rstrip("/")
+    tags = _get_json(f"{root}/api/tags")
+    if not tags or not isinstance(tags.get("models"), list):
+        openai = _get_json(f"{root}/v1/models")  # e.g. behind a proxy that only speaks /v1
+        if openai and isinstance(openai.get("data"), list):
+            return [{"id": m["id"], "state": "unknown"} for m in openai["data"]]
+        return []
+    running = {m.get("name") for m in (_get_json(f"{root}/api/ps") or {}).get("models", [])}
+    return [{"id": m.get("name") or m.get("model"), "details": m.get("details") or {},
+             "state": "loaded" if (m.get("name") in running) else "not-loaded"}
+            for m in tags["models"]]
+
+
+def resolve_ollama_model(name: str, base_url: str | None = None) -> str:
+    """'auto' -> the chat model Ollama has in memory, else the first one pulled."""
+    if name and name != "auto":
+        return name
+    chat = [m for m in ollama_models(base_url) if not _is_embedding_model(m)]
+    loaded = [m for m in chat if m["state"] == "loaded"]
+    pick = loaded or chat
+    if not pick:
+        raise RuntimeError(
+            "Ollama has no chat model. Pull one, e.g. `ollama pull qwen2.5:7b`, or set "
+            "OLLAMA_MODEL in .env.")
+    return pick[0]["id"]
+
+
 def check_model(spec: str) -> tuple[bool, str]:
     """Is the model behind `spec` usable right now? Returns (ok, human-readable message)."""
     if spec == "offline":
@@ -83,6 +121,24 @@ def check_model(spec: str) -> tuple[bool, str]:
             return False, (f"LM Studio doesn't list a model called {resolved!r}. "
                            f"Available: {', '.join(map(str, ids))}")
         return True, f"LM Studio at {base}, model {resolved}"
+    if provider == "ollama":
+        root = get_settings().ollama_base_url
+        models = ollama_models(root)
+        if not models:
+            return False, (f"Can't reach Ollama at {root}, or it has no models. Start it "
+                           "(`ollama serve`, or open the Ollama app) and pull a model "
+                           "(`ollama pull qwen2.5:7b`). On another computer, set "
+                           "OLLAMA_BASE_URL. (Or set LLM_PROVIDER=lmstudio.)")
+        try:
+            resolved = resolve_ollama_model(name, root)
+        except RuntimeError as e:
+            return False, str(e)
+        ids = [m["id"] for m in models]
+        # "qwen2.5" means "qwen2.5:latest" to Ollama
+        if name != "auto" and resolved not in ids and f"{resolved}:latest" not in ids:
+            return False, (f"Ollama doesn't have a model called {resolved!r}. Pull it with "
+                           f"`ollama pull {resolved}`. Available: {', '.join(ids)}")
+        return True, f"Ollama at {root}, model {resolved}"
     if provider == "anthropic":
         if os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"):
             return True, f"Anthropic, model {name}"
@@ -100,6 +156,17 @@ def get_chat_model(spec: str | None = None) -> BaseChatModel:
     provider, _, name = spec.partition(":")
     # Sampling params are left at defaults on purpose: newer hosted models reject
     # temperature/top_p, and nothing in the code depends on them.
+    if provider == "ollama":
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(
+            model=resolve_ollama_model(name, s.ollama_base_url),
+            base_url=f"{s.ollama_base_url}/v1",
+            api_key=os.getenv("OLLAMA_API_KEY", "ollama"),  # Ollama ignores it
+            max_tokens=s.max_tokens,
+            timeout=s.ollama_timeout,
+            max_retries=1,
+        )
     if provider == "lmstudio":
         from langchain_openai import ChatOpenAI
 
@@ -171,6 +238,11 @@ def main() -> int:
         ids = [m.get("id") for m in lmstudio_models()]
         if ids:
             print("  LM Studio lists:", ", ".join(map(str, ids)))
+    if s.provider == "ollama" or s.agent_model.startswith("ollama:"):
+        models = ollama_models()
+        if models:
+            print("  Ollama has:", ", ".join(
+                m["id"] + (" (in memory)" if m["state"] == "loaded" else "") for m in models))
     return 0 if ok_all else 1
 
 

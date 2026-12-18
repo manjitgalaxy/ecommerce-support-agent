@@ -3,6 +3,7 @@
 model:
   # ONE SWITCH picks where the LLM runs, for the agent AND the LLM judge:
   #   lmstudio  = a model running in LM Studio on your own machine (default, free, private)
+  #   ollama    = a model served by Ollama, on this computer or another one
   #   anthropic = hosted Claude (needs ANTHROPIC_API_KEY in .env)
   #   offline   = no LLM at all: keyword router + template answers (tests, CI)
   # Override without editing this file:  LLM_PROVIDER=anthropic support-agent
@@ -21,13 +22,25 @@ model:
     base_url: http://localhost:1235/v1
     timeout: 180          # seconds per reply; local models on a laptop can be slow
 
+  ollama:
+    # A model name as `ollama list` shows it (e.g. qwen2.5:7b, llama3.1:8b), or "auto"
+    # for the model Ollama has in memory (else the first one pulled).
+    # Override with OLLAMA_MODEL / OLLAMA_JUDGE_MODEL in .env.
+    agent: auto
+    # judge: <model name>  # defaults to the agent model
+    # Ollama's address (its OpenAI-compatible API is <base_url>/v1). For Ollama on
+    # another laptop: OLLAMA_BASE_URL=http://<its-ip>:11434 (start it there with
+    # OLLAMA_HOST=0.0.0.0 so it accepts connections from the network).
+    base_url: http://localhost:11434
+    timeout: 180
+
   anthropic:
     agent: claude-opus-5-5
     judge: claude-opus-5-5
 
 # Power-user override: SUPPORT_AGENT_MODEL / SUPPORT_AGENT_JUDGE_MODEL take a full
-# "provider:model" string (any LangChain init_chat_model provider, e.g. openai:gpt-4o-mini
-# or ollama:llama3.1) and win over the switch above.
+# "provider:model" string (lmstudio:..., ollama:..., anthropic:..., or any LangChain
+# init_chat_model provider, e.g. openai:gpt-4o-mini) and win over the switch above.
 
 # "llm" = the model classifies intent; "rules" = deterministic keyword router.
 router: llm

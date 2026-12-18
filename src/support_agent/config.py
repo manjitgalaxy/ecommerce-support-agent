@@ -18,13 +18,13 @@ except ImportError:  # pragma: no cover
     pass
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PROVIDERS = ("lmstudio", "anthropic", "offline")
+PROVIDERS = ("lmstudio", "ollama", "anthropic", "offline")
 PACKAGE_DIR = Path(__file__).resolve().parent
 
 
 @dataclass(frozen=True)
 class Settings:
-    provider: str  # the switch: "lmstudio" | "anthropic" | "offline"
+    provider: str  # the switch: "lmstudio" | "ollama" | "anthropic" | "offline"
     agent_model: str
     judge_model: str
     max_tokens: int
@@ -43,6 +43,8 @@ class Settings:
     lmstudio_base_url: str = "http://localhost:1235/v1"
     lmstudio_timeout: float = 180.0
     lmstudio_embedding_model: str = "text-embedding-nomic-embed-text-v1.5"
+    ollama_base_url: str = "http://localhost:11434"   # Ollama's own address (no /v1)
+    ollama_timeout: float = 180.0
     # Online evals (chat page): where live conversations, scores and feedback are kept
     online_db: Path = REPO_ROOT / "data" / "online.db"
     online_judge_sample_rate: float = 0.0  # share of live turns the LLM judge also grades
@@ -62,6 +64,12 @@ def _resolve(path: str) -> Path:
     return p if p.is_absolute() else REPO_ROOT / p
 
 
+def _ollama_root(url: str) -> str:
+    """Accept http://host:11434, http://host:11434/ or http://host:11434/v1."""
+    url = url.strip().rstrip("/")
+    return url[: -len("/v1")] if url.endswith("/v1") else url
+
+
 @lru_cache
 def get_settings() -> Settings:
     cfg_path = Path(os.getenv("SUPPORT_AGENT_CONFIG", REPO_ROOT / "config.yaml"))
@@ -75,6 +83,7 @@ def get_settings() -> Settings:
     if provider not in PROVIDERS:
         raise ValueError(f"LLM_PROVIDER/model.provider must be one of {PROVIDERS}, got {provider!r}")
     lmstudio = model.get("lmstudio", {})
+    ollama = model.get("ollama", {})
     pcfg = model.get(provider, {}) if provider != "offline" else {}
     # .env can pick the model per provider: LMSTUDIO_MODEL, ANTHROPIC_JUDGE_MODEL, ...
     env_prefix = provider.upper()
@@ -113,6 +122,9 @@ def get_settings() -> Settings:
             "LMSTUDIO_EMBEDDING_MODEL",
             rag.get("lmstudio_embedding_model", "text-embedding-nomic-embed-text-v1.5"),
         ),
+        ollama_base_url=_ollama_root(os.getenv(
+            "OLLAMA_BASE_URL", ollama.get("base_url", "http://localhost:11434"))),
+        ollama_timeout=float(ollama.get("timeout", 180)),
         online_db=_resolve(os.getenv("SUPPORT_AGENT_ONLINE_DB", paths.get("online_db", "data/online.db"))),
         online_judge_sample_rate=float(
             os.getenv("ONLINE_JUDGE_SAMPLE_RATE", online.get("judge_sample_rate", 0.0))),

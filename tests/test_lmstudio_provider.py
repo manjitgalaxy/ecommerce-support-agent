@@ -122,7 +122,8 @@ def test_think_blocks_are_stripped_from_answers():
 @pytest.fixture
 def fresh_settings(monkeypatch):
     for var in ("SUPPORT_AGENT_MODEL", "SUPPORT_AGENT_JUDGE_MODEL", "LMSTUDIO_MODEL",
-                "LMSTUDIO_JUDGE_MODEL", "ANTHROPIC_MODEL", "ANTHROPIC_JUDGE_MODEL"):
+                "LMSTUDIO_JUDGE_MODEL", "ANTHROPIC_MODEL", "ANTHROPIC_JUDGE_MODEL",
+                "OLLAMA_MODEL", "OLLAMA_JUDGE_MODEL", "OLLAMA_BASE_URL"):
         monkeypatch.delenv(var, raising=False)
     config.get_settings.cache_clear()
     yield monkeypatch

@@ -71,6 +71,7 @@ both the agent and the LLM judge:
 | `LLM_PROVIDER=` | Runs on | Needs |
 |---|---|---|
 | `lmstudio` (default) | a local model in LM Studio on your computer | LM Studio running with a model loaded |
+| `ollama` | a model served by Ollama, on your computer or another one | Ollama running with a model pulled |
 | `anthropic` | hosted Claude (`claude-opus-5-5` by default) | `ANTHROPIC_API_KEY` in `.env` |
 | `offline` | no LLM: keyword router + template answers | nothing (used by tests and CI) |
 
@@ -82,6 +83,11 @@ LLM_PROVIDER=lmstudio
 LMSTUDIO_BASE_URL=http://localhost:1235/v1
 LMSTUDIO_MODEL=qwen3.5-4b-mlx       # exact model id from LM Studio, or "auto"
 
+# .env: Ollama
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=qwen2.5:7b             # a name from `ollama list`, or "auto"
+
 # .env: hosted Claude
 LLM_PROVIDER=anthropic
 ANTHROPIC_API_KEY=sk-ant-...
@@ -92,6 +98,7 @@ Or for one command only, without editing `.env`:
 ```bash
 LLM_PROVIDER=anthropic python -m evals.run --judge
 LLM_PROVIDER=lmstudio support-agent --customer C002
+LLM_PROVIDER=ollama support-agent-ui
 ```
 
 Run `python -m support_agent.llm` any time to see which provider and model are active
@@ -133,6 +140,26 @@ slower, so raise `max_tokens` in `config.yaml` if answers get cut off.
 Embeddings for the policy search already run locally inside Python (`rag.embeddings:
 local`), so no server or key is needed for them. To use an embedding model from LM Studio
 instead, set `embeddings: lmstudio` in `config.yaml` and rebuild the index.
+
+### Set up Ollama (local model, optional)
+
+LM Studio stays the default. Use Ollama by setting `LLM_PROVIDER=ollama` in `.env`.
+
+1. Install [Ollama](https://ollama.com) and start it (open the app, or run `ollama serve`).
+2. **Pull a model**, e.g. `ollama pull qwen2.5:7b` (same size advice as for LM Studio:
+   7-8B is the practical minimum, 12-14B grades better as a judge).
+3. **Context length:** Ollama's default is small. Give it at least **8192** tokens, either
+   in the Ollama app's settings or by starting the server with
+   `OLLAMA_CONTEXT_LENGTH=8192 ollama serve`. (The agent talks to Ollama's
+   OpenAI-compatible API, which ignores per-request context settings.)
+4. **Set the model name** in `.env`: `OLLAMA_MODEL=qwen2.5:7b`, exactly as `ollama list`
+   shows it. `auto` uses the model Ollama has in memory, else the first one pulled.
+   `OLLAMA_JUDGE_MODEL` picks a different model for the judge.
+5. **Address:** the default is `http://localhost:11434`. If Ollama runs on another
+   computer, set `OLLAMA_BASE_URL=http://<that-computer's-ip>:11434` and start Ollama
+   there with `OLLAMA_HOST=0.0.0.0` so it accepts connections from your network.
+6. Check: `LLM_PROVIDER=ollama python -m support_agent.llm` should print `OK` and list
+   the models Ollama has.
 
 ## Chat with it
 
@@ -179,6 +206,7 @@ Full guide: [testing-philosophy/online-evals.md](testing-philosophy/online-evals
 ```bash
 LMSTUDIO_MODEL=qwen2.5-14b-instruct         # a specific local model
 LMSTUDIO_JUDGE_MODEL=qwen2.5-14b-instruct   # a bigger local model just for the judge
+OLLAMA_MODEL=llama3.1:8b                    # a specific Ollama model
 ANTHROPIC_MODEL=claude-haiku-5-5            # cheaper Claude for lots of eval runs
 ```
 
@@ -187,7 +215,7 @@ also lets you mix, e.g. a local agent graded by a hosted judge:
 
 ```bash
 LLM_PROVIDER=lmstudio SUPPORT_AGENT_JUDGE_MODEL=anthropic:claude-opus-5-5 python -m evals.run --judge
-pip install -e ".[ollama]" && SUPPORT_AGENT_MODEL=ollama:llama3.1 support-agent
+LLM_PROVIDER=lmstudio SUPPORT_AGENT_JUDGE_MODEL=ollama:qwen2.5:14b python -m evals.run --judge
 ```
 
 ## Test and evaluate

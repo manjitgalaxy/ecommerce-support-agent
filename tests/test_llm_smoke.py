@@ -1,7 +1,7 @@
 """A few live checks against a real model. Skipped unless LLM_PROVIDER is set to a
 provider that is reachable right now (LM Studio running, or ANTHROPIC_API_KEY set):
 
-    LLM_PROVIDER=lmstudio pytest -m llm -v
+    LLM_PROVIDER=lmstudio pytest -m llm -v   (or LLM_PROVIDER=ollama)
 
 The proper LLM measurement is `python -m evals.run`."""
 
