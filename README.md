@@ -54,7 +54,7 @@ git clone <this repo> && cd ecommerce-support-agent
 
 python3 -m venv .venv                # create an isolated environment (like node_modules)
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -e ".[dev,ui]"           # install the project + pytest + ruff + the chat page
+pip install -e ".[dev,ui,web]"       # the project + pytest + ruff + both chat pages
 
 cp .env.example .env                 # settings file: picks the LLM (see next section)
 python -m support_agent.db.seed      # create data/shop.db with the mock data
@@ -202,6 +202,41 @@ ONLINE_JUDGE_SAMPLE_RATE=0.2 support-agent-ui   # also LLM-judge 1 in 5 turns
 
 Full guide: [testing-philosophy/online-evals.md](testing-philosophy/online-evals.md).
 
+## Shopper app (React): what a real customer sees
+
+A second web app, in [customer-ui/](customer-ui/), shows the agent the way an end
+customer would: a ShopNest "Your orders" page with a support chat. There is no tracing,
+no eval scores and no feedback controls. The Streamlit test bench above stays as it is.
+
+- **Sign in as a shopper:** the "Hello, Asha" menu at the top right switches between the
+  mock customers (C001 to C006). Each switch starts a fresh chat.
+- **Chat:** the "Chat with us" button, or "Get help with this order" on any order, which
+  opens the chat already asking about that order.
+- **Behind the scenes:** every turn still goes through the same logging and online evals,
+  so you can keep the test bench open in another tab and watch the scores.
+
+You need [Node.js](https://nodejs.org) 20 or newer (`node --version`) for the React part.
+
+**Run it (two terminals, live reload while you edit the React code):**
+
+```bash
+support-agent-api                 # terminal 1: the Python API on http://localhost:8000
+cd customer-ui
+npm install                       # first time only
+npm run dev                       # terminal 2: open http://localhost:5173
+```
+
+**Or one terminal:** build the app once, and the API serves it too.
+
+```bash
+cd customer-ui && npm install && npm run build && cd ..
+support-agent-api                 # open http://localhost:8000
+```
+
+`LLM_PROVIDER=offline support-agent-api` runs it with no model. The API is FastAPI, so
+http://localhost:8000/docs lists every endpoint and lets you try them. How the React code
+is laid out: [customer-ui/README.md](customer-ui/README.md).
+
 ## Pick a specific model
 
 ```bash
@@ -245,6 +280,7 @@ still works locally.
 `.github/workflows/ci.yml` runs on every pull request:
 
 1. **Lint + pytest + offline eval smoke test**: always, no LLM or secrets needed.
+   A second job builds the React shopper app.
 2. **LLM evals**: 10 sampled cases plus all safety cases, with the judge. GitHub's
    servers **can't reach LM Studio on your computer**, so this job only runs with a
    hosted model: repository **variable** `LLM_PROVIDER=anthropic` plus repository
@@ -286,7 +322,9 @@ src/support_agent/
   guardrails.py             input/output safety checks
   online/                   online evals: session.py (chat logic), evaluators.py, store.py, langsmith_sync.py
   ui/                       Streamlit chat page (app.py) and its launcher
+  api.py                    web API for the shopper app (support-agent-api)
   cli.py                    terminal chat
+customer-ui/                React shopper app (Vite): orders page + support chat
 tests/                      pytest suite (layered, see testing-philosophy/)
 evals/                      datasets/, checks.py, judge.py, run.py, thresholds.yaml, from_live.py
 testing-philosophy/         how to test this agent, and agents in general

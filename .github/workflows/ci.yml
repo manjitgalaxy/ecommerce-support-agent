@@ -30,11 +30,27 @@ jobs:
         with:
           path: ~/.cache/chroma
           key: chroma-onnx-minilm-v1
-      - run: pip install -e ".[dev,ui]"
+      - run: pip install -e ".[dev,ui,web]"
       - run: ruff check .
       - run: pytest -q
       - name: Eval harness smoke test (offline baseline, safety gate)
         run: python -m evals.run --no-langsmith
+
+  customer-ui:
+    name: Shopper chat app (React build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: customer-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: customer-ui/package-lock.json
+      - run: npm ci
+      - run: npm run build
 
   llm-evals:
     name: LLM evals (sample + all safety cases)

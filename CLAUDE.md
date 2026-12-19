@@ -20,6 +20,8 @@ LLM_PROVIDER=anthropic python -m evals.run --judge        # same, on hosted Clau
 python -m evals.run --case <id> --verbose   # debug one eval case
 support-agent --customer C001 --debug       # chat in the terminal
 support-agent-ui                            # chat page with feedback + online evals
+support-agent-api                           # API for the React shopper app (customer-ui/)
+cd customer-ui && npm run dev               # React shopper app on :5173 (proxies /api to :8000)
 python -m evals.from_live                   # flagged live turns -> evals/datasets/review_queue.yaml
 ```
 
@@ -39,6 +41,9 @@ python -m evals.from_live                   # flagged live turns -> evals/datase
   `evaluators.py` (reference-free checks per live turn), `store.py` (SQLite
   `data/online.db`), `langsmith_sync.py` (feedback on traces). `ui/app.py` only draws a
   `ChatSession`; keep logic out of it. `evals/from_live.py` exports flagged turns.
+- `api.py`: FastAPI for the shopper app; one `ChatSession` per conversation, never reused
+  across customers. `customer-ui/`: React + Vite, shopper-facing only (no tracing, scores
+  or feedback controls); `src/api.js` holds every fetch. CI builds it with `npm ci`.
 - `llm.py`: `get_chat_model()` builds the model for a spec; `check_model()` tells whether
   it's reachable; `python -m support_agent.llm` prints both.
 

@@ -28,11 +28,14 @@ dependencies = [
 [project.optional-dependencies]
 # the chat page (support-agent-ui): feedback + online evals
 ui = ["streamlit>=1.40"]
-dev = ["pytest>=8", "ruff>=0.6"]
+# the shopper chat app (support-agent-api + customer-ui/)
+web = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]
+dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
 
 [project.scripts]
 support-agent = "support_agent.cli:main"
 support-agent-ui = "support_agent.ui.launch:main"
+support-agent-api = "support_agent.api:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
